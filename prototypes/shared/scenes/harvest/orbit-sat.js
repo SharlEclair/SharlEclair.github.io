@@ -23,7 +23,7 @@
  *   Tier 25 parallax: each layer is offset by (factor - 1) * parallax in group-local units.
  */
 
-import { buildPbrSat } from './orbit-sat-pbr.js'
+import { buildPbrSat, loadSatTextures } from './orbit-sat-pbr.js'
 
 const SPAN = 5.54
 const PUSH = 0.022 // inverted hull push (units). Spec 0.012; raised so the ink survives at true size.
@@ -814,9 +814,9 @@ function makeSolid(ctx) {
       common.uSheenCol.value.set(dark ? '#9fb4ff' : '#ffffff').multiplyScalar(dark ? 0.55 : 0)
       toonSet.rim.color.set(th.thread)
       hullMat.color.set(dark ? '#000000' : th.ink)
-      // tier 3d on the dark theme shows the PBR build (orbit-sat-pbr.js) instead of the toon meshes
-      const useStd = std && dark
-      if (useStd && !state.pbr) state.pbr = buildPbrSat(T, { bodyG, wingPivot, dishPitch }, own)
+      // tier 3d shows the PBR build (orbit-sat-pbr.js) instead of the toon meshes
+      const useStd = std
+      if (useStd && !state.pbr) state.pbr = buildPbrSat(T, { bodyG, wingPivot, dishPitch }, own, ctx.maps)
       if (state.pbr) {
         state.pbr.setTheme(th)
         state.pbr.setVisible(useStd)
@@ -1359,12 +1359,13 @@ function makePrint(ctx) {
 
 /* ------------------------------------------------------------------ entry */
 
-export function makeOrbitSat(THREE, { tier = 'mid', theme, disposables } = {}) {
+export async function makeOrbitSat(THREE, { tier = 'mid', theme, disposables } = {}) {
   const T = THREE
   const own = []
   const group = new T.Group()
   group.name = 'orbit-sat-' + tier
-  const ctx = { T, tier, own, group, prims: buildPrims(T), getTheme: () => theme }
+  const maps = tier === '3d' ? await loadSatTextures(T) : null
+  const ctx = { T, tier, own, maps, group, prims: buildPrims(T), getTheme: () => theme }
   const built = tier === '25' ? makePrint(ctx) : makeSolid(ctx)
   let disposed = false
   let pbrExposure = 1
@@ -1384,6 +1385,10 @@ export function makeOrbitSat(THREE, { tier = 'mid', theme, disposables } = {}) {
     },
     setPose(pose) {
       built.api.setPose(pose)
+    },
+    /** Tier 3d: see setGlint in orbit-sat-pbr.js. */
+    setGlint(t, k) {
+      built.pbrApi?.()?.setGlint(t, k)
     },
     /** Additive (tier 3d dark): scales PBR reflections. 1 = authored. No-op on other tiers / themes. */
     setExposure(v) {

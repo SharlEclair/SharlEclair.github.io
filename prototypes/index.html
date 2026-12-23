@@ -3,15 +3,18 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Ashwin Pillai, data engineer</title>
+<title>Ashwin Pillai | Data Engineer</title>
 <meta name="description" content="Ashwin Pillai. I build systems for making sense of complicated things.">
-<link rel="icon" href="/favicon.svg">
-<script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('portfolio-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t}catch(e){d.dataset.theme='dark'}})()</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('portfolio-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t}catch(e){d.dataset.theme='dark'}try{var q=new URLSearchParams(location.search),f=q.get('font')||'',m=q.get('mono')||(/plex/.test(f)?'plex':''),s=q.get('serif')||(/nineties/.test(f)?'nineties':'');if(m==='plex'){d.dataset.mono='plex';var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap';document.head.appendChild(l)}if(s){d.dataset.serif=s;var u={imbue:'g:Imbue:opsz,wght@10..100,300..500',instrument:'g:Instrument+Serif',playfair:'g:Playfair:opsz,wght@5..1200,300..500',gambarino:'f:gambarino@400',melodrama:'f:melodrama@400'}[s];if(typeof u==='string'){var k=document.createElement('link');k.rel='stylesheet';k.href=(u[0]==='g'?'https://fonts.googleapis.com/css2?family=':'https://api.fontshare.com/v2/css?f[]=')+u.slice(2)+'&display=swap';document.head.appendChild(k)}}}catch(e){}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300..500&family=Inter:wght@400..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400&display=swap">
 <link rel="stylesheet" href="/shared/ui/base.css">
 <link rel="stylesheet" href="/shared/p2/page.css">
+<link rel="stylesheet" href="/shared/ui/fonts.css">
 
 </head>
 <body data-profile="hero">
@@ -42,7 +45,7 @@
 </section>
 <section id="approach" class="approach" tabindex="-1" aria-labelledby="approach-h">
 <h2 id="approach-h" class="serif-caps">How I<br>work</h2>
-<div class="copy"><p>I get annoyed by things that are slow for no reason. A coursebook build that took 389.9 seconds. A pipeline that trusted data nobody checked. A system that behaves like a black box.</p><p>A broken system is just a problem that gives you clues instead of answers. I find the friction, then write the version without it: that build now runs in 34.2 seconds, and a content-check audit I ran cut false alarms by 68%.</p><p>Computer Science with Honours in AI/ML, now finishing a Master of Data Science at RMIT. Off the clock, I’m watching F1 tech breakdowns or Paper Rex pushing into enemy spawn on defence.</p></div>
+<div class="copy"><p>I get annoyed by things that are slow for no reason. Building a coursebook at Spectrum Tuition took 389.9 seconds. It now takes 34.2 seconds, and the output still matches the original.</p><p>I don’t trust data until something has checked it, and I check the checks too. One audit led to 21 fixes and 68% fewer false alarms.</p><p>I studied Computer Science with Honours in AI/ML, and I’m finishing a Master of Data Science at RMIT. Outside work I’m watching F1 tech breakdowns, or Paper Rex pushing into enemy spawn on defence.</p></div>
 </section>
 <div class="sep" aria-hidden="true" data-slot="1"></div>
 <section id="projects" tabindex="-1" aria-labelledby="projects-h">
@@ -54,7 +57,7 @@
 <div class="proj-copy">
 <p class="kicker">01 / Data platform / 2026</p>
 <h3 id="f1-pitwall-h">F1 Pitwall Platform</h3>
-<p>Formula 1 produces huge amounts of live timing data, and some of it is wrong. I built a system that collects it automatically every week, runs 23 checks on it, and proves that all 84,140 laps from 88 race sessions arrive safely in a cloud database, with none lost or altered.</p>
+<p>Formula 1 produces a lot of live timing data, and some of it is wrong. This pipeline collects it every week, checks it, and loads it into a cloud database without losing or altering a lap.</p>
 <ul class="facts" role="list"><li><b>84,140</b><span>Laps accounted for</span></li><li><b>88</b><span>Race sessions</span></li><li><b>23</b><span>Data-quality checks</span></li></ul><ul class="stack" role="list"><li>AWS Lambda</li><li>S3</li><li>EventBridge</li><li>Polars</li><li>Snowflake</li><li>dbt</li><li>DuckDB</li><li>Power BI</li><li>GitHub Actions</li></ul><a class="repo" href="https://github.com/SharlEclair/f1-pitwall-platform" target="_blank" rel="noopener">Source on GitHub ↗</a>
 </div>
 </div>
@@ -66,7 +69,7 @@
 <div class="proj-copy">
 <p class="kicker">02 / Geospatial analysis / 2026</p>
 <h3 id="transit-desert-h">Transit Desert</h3>
-<p>Some parts of a city are hard to get out of without a car. I mapped a city into more than 10,000 small squares and measured how long it takes to reach places from each one. Modelling 177 planned metro stations shows travel time falling in about one square in five (20.2%).</p>
+<p>Some parts of a city are hard to get out of without a car. I split Mumbai into small squares, measured how long it takes to reach places from each one, then added the planned metro stations to see where trips get faster.</p>
 <ul class="facts" role="list"><li><b>10,000+</b><span>Grid squares</span></li><li><b>177</b><span>Planned stations modelled</span></li><li><b>20.2%</b><span>Squares with faster travel</span></li></ul><ul class="stack" role="list"><li>H3</li><li>GTFS</li><li>OpenStreetMap</li><li>Conveyal R5</li><li>DuckDB</li><li>Python</li></ul><p class="stack" style="margin-top:1rem;font:500 .66rem/1.5 var(--mono);color:var(--on-stage-muted)">Illustration: an A* search replayed over Melbourne, RMIT to the Albert Park circuit.</p><a class="repo" href="https://github.com/SharlEclair/transit-desert-platform" target="_blank" rel="noopener">Source on GitHub ↗</a>
 </div>
 </div>
@@ -78,8 +81,20 @@
 <div class="proj-copy">
 <p class="kicker">03 / Agentic AI / 2026</p>
 <h3 id="sql-agent-h">Self-Healing SQL Agent</h3>
-<p>Most people can’t ask a database a question without knowing a query language. This tool lets you ask in plain English: an AI writes the database query, safety checks review it before it runs, and if it fails, the tool diagnoses the error and fixes it itself. It went from 9 correct answers to a perfect 10 out of 10 on a test set, and 45 automated tests keep it reliable.</p>
+<p>You ask in plain English, an AI writes the database query, and safety checks review it before it runs. If it fails, the tool diagnoses the error and fixes it itself.</p>
 <ul class="facts" role="list"><li><b>9 / 10</b><span>Correct, first attempt</span></li><li><b>10 / 10</b><span>Correct, after self-healing</span></li><li><b>45</b><span>Automated tests</span></li></ul><ul class="stack" role="list"><li>Python</li><li>DuckDB</li><li>sqlglot</li><li>LLM</li></ul><a class="repo" href="https://github.com/SharlEclair/home-credit-agent" target="_blank" rel="noopener">Source on GitHub ↗</a>
+</div>
+</div>
+</article>
+<article class="proj runway" id="fraud-investigator" data-project="fraud" style="--runway:200vh" aria-labelledby="fraud-investigator-h">
+<div class="stage">
+<div class="proj-viz" data-viz="fraud"></div>
+<div class="proj-scrim"></div>
+<div class="proj-copy">
+<p class="kicker">04 / Machine learning / 2026</p>
+<h3 id="fraud-investigator-h">Card Fraud Investigator</h3>
+<p>Most card payments are easy to call, so a fast model approves or blocks those straight away. The uncertain few go to a language model that reads the case before deciding. It improved most when I gave it more to read: the first model’s reasons and the card’s recent history.</p>
+<ul class="facts" role="list"><li><b>590,540</b><span>Transactions in the dataset</span></li><li><b>2.6%</b><span>Uncertain, sent to the AI</span></li><li><b>43</b><span>Automated tests</span></li></ul><ul class="stack" role="list"><li>Python</li><li>LightGBM</li><li>SHAP</li><li>Qwen3.5-4B</li><li>LoRA</li><li>FastAPI</li></ul><a class="repo" href="https://github.com/SharlEclair/ieee-cis-fraud-rlvr" target="_blank" rel="noopener">Source on GitHub ↗</a>
 </div>
 </div>
 </article>
@@ -88,10 +103,10 @@
 <div class="proj-viz" data-viz="harvest"></div>
 <div class="proj-scrim"></div>
 <div class="proj-copy">
-<p class="kicker">04 / Research / 2026</p>
+<p class="kicker">05 / Research / 2026</p>
 <h3 id="harvest-surprise-h">Harvest Surprise</h3>
-<p>Can free satellite photos tell us how the economy is doing? I tested it. Satellite images of three California reservoirs tracked their real water levels closely, and those water levels helped predict how much rice farmers plant, even on years the model hadn’t seen.</p>
-<ul class="facts" role="list"><li><b>3</b><span>Reservoirs measured</span></li></ul><ul class="stack" role="list"><li>Sentinel-2</li><li>Planetary Computer</li><li>Python</li><li>FastAPI</li><li>DuckDB</li></ul><a class="repo" href="https://github.com/SharlEclair/harvest-surprise" target="_blank" rel="noopener">Source on GitHub ↗</a>
+<p>Can free satellite photos say anything about the economy? I measured three California reservoirs from orbit. The readings tracked the real water levels closely, and helped predict how much rice farmers plant, even in years the model hadn’t seen.</p>
+<ul class="stack" role="list"><li>Sentinel-2</li><li>Planetary Computer</li><li>Python</li><li>FastAPI</li><li>DuckDB</li></ul><a class="repo" href="https://github.com/SharlEclair/harvest-surprise" target="_blank" rel="noopener">Source on GitHub ↗</a>
 </div>
 </div>
 </article>
@@ -106,18 +121,18 @@
 <div class="contact-copy">
 <p class="eyebrow">Contact</p>
 <h2 id="contact-h" class="serif-caps">Say hello</h2>
-<p class="lead">The console on the right is live: up and down to choose, A to open.</p>
+<p class="lead">Or open them from the console.</p>
 <ul class="links" role="list">
 <li><a href="mailto:ashwinrajesh@yahoo.com">ashwinrajesh@yahoo.com<small>Email</small></a></li>
 <li><a href="https://www.linkedin.com/in/ashwinrpillai" target="_blank" rel="noopener">LinkedIn<small>Profile</small></a></li>
 <li><a href="https://github.com/SharlEclair" target="_blank" rel="noopener">GitHub<small>SharlEclair</small></a></li>
 </ul>
-<p class="hint"><kbd>↑</kbd> <kbd>↓</kbd> choose · <kbd>Enter</kbd> A · <kbd>S</kbd> START plays a hidden game</p>
+<p class="hint"><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd> choose · <kbd>Enter</kbd> A · <kbd>Q</kbd> START plays a hidden game</p>
 </div>
 <img class="gb-poster contact-poster" src="/posters/gameboy-contact.jpg" alt="A translucent handheld console showing the contact menu: email, LinkedIn and GitHub." width="560" height="1053">
 </section>
 </main>
-<footer class="foot"><span>Ashwin Pillai · Melbourne, Australia</span><span>Built with three.js. Light and dark follow your system.</span></footer>
+<footer class="foot"><span>Ashwin Pillai · Melbourne, Australia</span><span>Built with three.js</span></footer>
 <script type="module" src="/variants/08-handheld-hero/main.js"></script>
 </body>
 </html>

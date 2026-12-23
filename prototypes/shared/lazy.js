@@ -49,7 +49,7 @@ function addPoster(stage, src, alt) {
   img.decoding = 'async'
   img.loading = 'lazy'
   img.className = 'webgl-poster'
-  img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .6s cubic-bezier(.16,1,.3,1)'
+  img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:77% 50%;transition:opacity .6s cubic-bezier(.16,1,.3,1)'
   if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative'
   stage.appendChild(img)
   return img

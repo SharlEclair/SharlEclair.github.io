@@ -41,7 +41,7 @@ const COMPOSITE = /* glsl */ `
 precision highp float;
 uniform sampler2D tScene; uniform sampler2D tB1; uniform sampler2D tB2;
 uniform float uAspect; uniform float uTime; uniform float uExposure; uniform float uBloom; uniform float uRoll;
-uniform float uGrain; uniform float uVig;
+uniform float uGrain; uniform float uVig; uniform vec4 uPaper;
 varying vec2 vUv;
 vec3 RRTAndODTFit(vec3 v) {
   vec3 a = v * (v + 0.0245786) - 0.000090537;
@@ -63,7 +63,8 @@ void main() {
   q = vec2(cr * q.x - sr * q.y, sr * q.x + cr * q.y);
   q.x /= uAspect;
   vec2 uv = clamp(q + 0.5, 0.001, 0.999);
-  vec3 c = texture2D(tScene, uv).rgb;
+  vec4 src = texture2D(tScene, uv);
+  vec3 c = uPaper.a > 0.5 ? src.rgb / max(src.a, 1e-3) : src.rgb;
   vec3 b = texture2D(tB1, uv).rgb * 0.6 + texture2D(tB2, uv).rgb * 0.9;
   c += b * uBloom;
   c = aces(c * uExposure);
@@ -75,6 +76,7 @@ void main() {
   c *= 1.0 - uVig * vig;
   float n = hash(gl_FragCoord.xy + fract(uTime * 7.31) * 113.0) + hash(gl_FragCoord.yx * 1.37 + fract(uTime * 3.17) * 71.0) - 1.0;
   c *= 1.0 + n * uGrain * (1.0 - 0.5 * l);
+  if (uPaper.a > 0.5) c = mix(uPaper.rgb, c, clamp(src.a, 0.0, 1.0));
   gl_FragColor = vec4(max(c, 0.0), 1.0);
   #include <colorspace_fragment>
 }`
@@ -94,11 +96,11 @@ export function createCinePost(THREE) {
   const mBlur = mk(BLUR, { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } })
   const mComp = mk(COMPOSITE, {
     tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, uAspect: { value: 1 }, uTime: { value: 0 },
-    uExposure: { value: 1.15 }, uBloom: { value: 0.5 }, uRoll: { value: 0 }, uGrain: { value: 0.035 }, uVig: { value: 0.42 },
+    uExposure: { value: 1.15 }, uBloom: { value: 0.5 }, uRoll: { value: 0 }, uGrain: { value: 0.035 }, uVig: { value: 0.42 }, uPaper: { value: new THREE.Vector4() },
   })
 
   const rtOpts = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false }
-  const hdr = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, depthBuffer: true, samples: 4 })
+  const hdr = new THREE.WebGLRenderTarget(2, 2, { ...rtOpts, depthBuffer: true, resolveDepthBuffer: false, samples: 4 })
   const hA = new THREE.WebGLRenderTarget(2, 2, rtOpts), hB = new THREE.WebGLRenderTarget(2, 2, rtOpts)
   const qA = new THREE.WebGLRenderTarget(2, 2, rtOpts), qB = new THREE.WebGLRenderTarget(2, 2, rtOpts)
   const targets = [hdr, hA, hB, qA, qB]
@@ -119,7 +121,7 @@ export function createCinePost(THREE) {
     rend.render(quadScene, cam)
   }
 
-  /** opts: { time, p, roll, exposure, bloom, thr, grain, vig } */
+  /** opts: { time, p, roll, exposure, bloom, thr, grain, vig, paper }. paper (THREE.Color): composite over that flat colour, no bloom (light themes). */
   function render(rend, scene, camera, target, opts = {}) {
     rend.getDrawingBufferSize(sz)
     const w = Math.max(2, target ? target.width : sz.x), h = Math.max(2, target ? target.height : sz.y)
@@ -127,9 +129,14 @@ export function createCinePost(THREE) {
 
     const prevAuto = rend.autoClear
     rend.autoClear = true
+    const paper = opts.paper ?? null
+    const prevAlpha = rend.getClearAlpha()
+    if (paper) rend.setClearAlpha(0)
     rend.setRenderTarget(hdr)
     rend.render(scene, camera)
+    rend.setClearAlpha(prevAlpha)
 
+    if (!paper) {
     mBright.uniforms.tSrc.value = hdr.texture
     mBright.uniforms.uTexel.value.set(1 / w, 1 / h)
     if (opts.thr != null) mBright.uniforms.uThr.value = opts.thr
@@ -142,6 +149,7 @@ export function createCinePost(THREE) {
     mBlur.uniforms.uDir.value.set(2.0 / qA.width, 0); pass(rend, mBlur, qA)
     mBlur.uniforms.tSrc.value = qA.texture
     mBlur.uniforms.uDir.value.set(0, 2.0 / qA.height); pass(rend, mBlur, qB)
+    }
 
     const u = mComp.uniforms
     u.tScene.value = hdr.texture; u.tB1.value = hA.texture; u.tB2.value = qB.texture
@@ -149,11 +157,21 @@ export function createCinePost(THREE) {
     u.uTime.value = opts.time ?? 0
     u.uRoll.value = opts.roll ?? 0
     if (opts.exposure != null) u.uExposure.value = opts.exposure
-    if (opts.bloom != null) u.uBloom.value = opts.bloom
+    u.uPaper.value.set(paper?.r ?? 0, paper?.g ?? 0, paper?.b ?? 0, paper ? 1 : 0)
+    u.uBloom.value = paper ? 0 : opts.bloom ?? 0.5
     if (opts.grain != null) u.uGrain.value = opts.grain
     if (opts.vig != null) u.uVig.value = opts.vig
     pass(rend, mComp, target ?? null)
     rend.autoClear = prevAuto
+  }
+
+  /** Compile the scene for the HDR target without blocking (same program variants as render()). */
+  async function warm(rend, scene, camera) {
+    const prev = rend.getRenderTarget()
+    rend.setRenderTarget(hdr)
+    const done = rend.compileAsync(scene, camera)
+    rend.setRenderTarget(prev)
+    await done
   }
 
   function dispose() {
@@ -162,5 +180,5 @@ export function createCinePost(THREE) {
     geo.dispose()
   }
 
-  return { render, dispose, uniforms: mComp.uniforms }
+  return { render, warm, dispose, uniforms: mComp.uniforms }
 }

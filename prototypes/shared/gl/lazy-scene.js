@@ -31,8 +31,9 @@ export async function lazyScene(stage, importer, options = {}) {
     img.alt = posterAlt
     img.decoding = 'async'
     img.className = 'webgl-poster'
-    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:opacity .6s cubic-bezier(.16,1,.3,1)'
+    img.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:77% 50%;transition:opacity .6s cubic-bezier(.16,1,.3,1)'
     if (getComputedStyle(stage).position === 'static') stage.style.position = 'relative'
+    img.addEventListener('error', () => img.remove(), { once: true })
     stage.appendChild(img)
   }
   if (!live) return null
@@ -41,9 +42,12 @@ export async function lazyScene(stage, importer, options = {}) {
     const [{ createHarness }, mod] = await Promise.all([import('/shared/gl/harness.js'), importer()])
     const h = createHarness(stage, { runway, maxPixelRatio: pixelRatioCap(), ...harness })
     const instance = await mod.createScene({ THREE: h.THREE, renderer: h.renderer, size: h.size, ...scene })
+    // optional: compile the shaders off the main thread while the poster is still up
+    await instance.warm?.(h.renderer)
     h.scene = instance
     h.add(instance)
     h.start()
+    stage.dataset.live = ''
     onReady?.(h, instance)
     if (img) {
       requestAnimationFrame(() => requestAnimationFrame(() => {

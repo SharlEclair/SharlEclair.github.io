@@ -76,6 +76,8 @@ export function createHarness(stage, options = {}) {
   stage.appendChild(canvas)
 
   const renderer = new THREE.WebGLRenderer({ canvas, antialias, alpha, powerPreference: 'high-performance' })
+  // asking the driver for shader errors blocks the page while it compiles; only worth it in development
+  renderer.debug.checkShaderErrors = Boolean(import.meta.env?.DEV)
   const postAa = isFxaa ? createFxaaPass(THREE) : isFsaa ? createFsaaPass(THREE) : null
   renderer.setClearColor(clearColor, clearAlpha)
   renderer.outputColorSpace = THREE.SRGBColorSpace
@@ -83,7 +85,7 @@ export function createHarness(stage, options = {}) {
   const size = { w: 1, h: 1, dpr: 1 }
   const pointer = { x: 0, y: 0, sx: 0, sy: 0, inside: false, down: false }
   const mods = []
-  const state = { progress: 0, p: 0, override: null, pointerOverride: null, time: 0, last: 0, raf: 0, visible: true, dirty: true, started: false }
+  const state = { progress: 0, p: 0, override: null, pointerOverride: null, time: 0, last: 0, raf: 0, visible: true, dirty: true, started: false, settled: false }
   const reduced = () => Boolean(reducedQuery?.matches)
   const perf = { n: 0, sum: 0, warm: 30 }
 
@@ -149,7 +151,9 @@ export function createHarness(stage, options = {}) {
     const py = state.pointerOverride ? state.pointerOverride.y : pointer.y
     if (progress !== state.progress || px !== pointer.sx || py !== pointer.sy) state.dirty = true
     state.progress = progress
-    state.p = still || state.override !== null ? progress : damp(state.p, progress, 6, dt)
+    // the first frame starts where the page already is (a reload or jump mid-page), then changes ease in
+    state.p = still || state.override !== null || !state.settled ? progress : damp(state.p, progress, 6, dt)
+    state.settled = true
     pointer.sx = still ? 0 : damp(pointer.sx, px, 5, dt)
     pointer.sy = still ? 0 : damp(pointer.sy, py, 5, dt)
     if (Math.abs(state.p - progress) > 1e-4 || Math.abs(pointer.sx - px) > 1e-3 || Math.abs(pointer.sy - py) > 1e-3) state.dirty = true

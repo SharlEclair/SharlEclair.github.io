@@ -8,7 +8,7 @@
  * Every frame is a pure function of progress() (the damped 0..1 of the pinned runway), so scrolling back rewinds it.
  * SVG only: rails and previews are revealed with stroke-dashoffset, the pulse is placed along the route polylines,
  * attribute writes are cached. One rAF while the box is on screen. Reduced motion renders the end frame once.
- * Copy comes from shared/content.js (the sql-agent project): the stack, and its summary sentence.
+ * Copy comes from shared/content.js (the sql-agent project): the stack, and its summary.
  */
 import { projects } from '../../content.js'
 
@@ -17,7 +17,7 @@ const CSS_HREF = new URL('./switchyard.css', import.meta.url).href
 const agent = projects.find((p) => p.id === 'sql-agent')
 const TERMINUS = agent.stack.find((s) => s === 'DuckDB') || 'DuckDB'
 const STACK = agent.stack.join(' · ')
-const SENTENCE = agent.summary.match(/an AI writes[^.]*fixes it itself\./)?.[0] || ''
+const SENTENCE = agent.summary.match(/an AI writes.*fixes it itself\./)?.[0] || ''
 const CAPTION = SENTENCE.charAt(0).toUpperCase() + SENTENCE.slice(1)
 const ARIA = `A rail yard seen from above. Tracks converge through junctions and a single pulse of light runs along them, then stops at a red signal marked safety checks. A dashed preview runs ahead into a dead end, the points slide over and the preview reroutes. The signal turns green and the pulse runs out to a single terminus: ${TERMINUS}.`
 

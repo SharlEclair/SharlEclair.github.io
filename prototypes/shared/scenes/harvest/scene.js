@@ -67,9 +67,9 @@ const SAT_X0 = -66, SAT_X1 = 70
 /** `?harvest=chart|plates|ridge|bars2d` swap in a data-field variant (shared/scenes/harvest/variants.js); `orbit-25|orbit-mid|orbit-3d`
  *  swap in the satellite-over-Earth scene (orbit.js). Default and look 'lcd' are untouched. */
 export async function createScene(opts = {}) {
-  // chart is the default; ?harvest=classic gives the original scene
+  // orbit-3d is the default; ?harvest=classic gives the original scene
   const asked = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('harvest')
-  const v = opts.look === 'lcd' || typeof location === 'undefined' || asked === 'classic' ? null : asked ?? 'chart'
+  const v = opts.look === 'lcd' || typeof location === 'undefined' || asked === 'classic' ? null : asked ?? 'orbit-3d'
   if (v === 'chart' || v === 'plates' || v === 'ridge' || v === 'bars2d') return (await import('./variants.js')).createVariantScene({ ...opts, mode: v, beats })
   if (v === 'orbit-25' || v === 'orbit-mid' || v === 'orbit-3d') return (await import('./orbit.js')).createOrbitScene({ ...opts, tier: v.slice(6), beats })
   return createDefaultScene(opts)

@@ -9,7 +9,7 @@
  */
 import { initThemeToggle, currentTheme } from '/shared/ui/theme.js'
 import { initSeps } from '/shared/p2/seps/index.js'
-import { mountSqlViz, sqlVariant } from '/shared/p2/sqlviz/index.js'
+import { mountSqlViz, sqlVariant, SQL_GL } from '/shared/p2/sqlviz/index.js'
 import { initNameMorph } from '/shared/p2/name-morph.js'
 import { stableVh } from '/shared/ui/viewport.js'
 import { initDisclosure, initScrollSpy } from '/shared/ui/nav.js'
@@ -83,11 +83,16 @@ export function initPage({ profile }) {
   if (!live) document.documentElement.classList.add('no-gl')
 
   mountProjects()
+  mountFraud()
   mountHero(profile, live)
   if (live) initHandheld(profile)
 }
 
 // ---------------------------------------------------------------------------------------------- projects & hero
+// Every file here is its own chunk, fetched only when its variant is on: ?sql=<name>, ?fraud=current|counterfeit|ridges
+const SQL_3D = import.meta.glob('/shared/scenes/sql3d/{tumbler3d,switchyard3d,loop-glass,loop-machine,loop-monolith}.js')
+const FRAUD = import.meta.glob('/shared/scenes/fraud/{current,counterfeit,ridges}.js')
+const FRAUD_DEFAULT = 'current'
 function mountProjects() {
   const f1 = $('[data-viz="f1"]')
   if (f1) {
@@ -100,17 +105,35 @@ function mountProjects() {
     track(lazyTransit(tr, { runway: tr.closest('.runway'), theme: currentTheme(), poster: themed('/posters/transit-route.jpg'), posterAlt: 'A search spreading over a city street map, a glowing route in red and violet.' }))
   }
   const sql = $('[data-viz="sql"]')
-  if (sql && sqlVariant() !== 'ribbon') {
+  if (sql && !SQL_GL[sqlVariant()]) {
     // The default SQL animation is DOM/SVG/canvas (shared/p2/sqlviz/); ?sql=ribbon brings back the WebGL ribbon
     track(mountSqlViz(sql, { theme: currentTheme(), reduced: reducedMotion }))
   } else if (sql) {
-    sql.dataset.poster = '/posters/sql.jpg'
-    track(lazyScene(sql, () => import('/shared/scenes/sql/scene.js'), {
-      runway: sql.closest('.runway'), poster: themed('/posters/sql.jpg'), posterAlt: 'A glowing query ribbon over a contour landscape, splintered by a fault and knit back together.',
+    const v = sqlVariant()
+    const loadSql = v === 'ribbon' ? () => import('/shared/scenes/sql/scene.js') : SQL_3D[`/shared/scenes/sql3d/${v.replace('-3d', '3d')}.js`]
+    const sqlPoster = sqlVariant() === 'ribbon' ? '/posters/sql.jpg' : `/posters/sql-${sqlVariant()}.jpg`
+    sql.dataset.poster = sqlPoster
+    track(lazyScene(sql, loadSql, {
+      runway: sql.closest('.runway'), poster: themed(sqlPoster), posterAlt: 'An abstract 3D scene: something catches, corrects itself and runs clean.',
       scene: { theme: currentTheme() },
       harness: { progress: () => runwayProgress(sql.closest('.runway')) },
     }))
   }
+}
+
+function mountFraud() {
+  const el = $('[data-viz="fraud"]')
+  if (!el) return
+  const asked = new URLSearchParams(location.search).get('fraud')
+  const name = FRAUD[`/shared/scenes/fraud/${asked}.js`] ? asked : FRAUD_DEFAULT
+  const load = FRAUD[`/shared/scenes/fraud/${name}.js`]
+  if (!load) return
+  el.dataset.poster = `/posters/fraud-${name}.jpg`
+  track(lazyScene(el, load, {
+    runway: el.closest('.runway'), poster: themed(el.dataset.poster), posterAlt: 'An abstract 3D scene: most of a flow passes freely, and a few pieces are pulled aside and examined.',
+    scene: { theme: currentTheme() },
+    harness: { progress: () => runwayProgress(el.closest('.runway')) },
+  }))
 }
 
 function mountHero(profile, live) {
@@ -145,9 +168,16 @@ async function initHandheld(profile) {
   if (harvestEl) {
     const run = harvestEl.closest('.runway')
     const start = profile === 'cartridge' ? 0.3 : 0
-    harvestEl.dataset.poster = '/posters/harvest.jpg'
-    track(lazyScene(harvestEl, () => import('/shared/scenes/harvest/scene.js'), {
-      runway: run, poster: themed('/posters/harvest.jpg'), posterAlt: 'A satellite view over reservoirs and a patchwork of rice fields filling with water and turning green.',
+    const asked = new URLSearchParams(location.search).get('harvest') ?? 'orbit-3d'
+    // A still is only shown for the scene it was taken from, so an older look never flashes up first.
+    const poster = { 'orbit-3d': '/posters/harvest-orbit-3d.jpg', classic: '/posters/harvest.jpg' }[asked]
+    if (poster) harvestEl.dataset.poster = poster
+    // The orbit tiers import their own module; scene.js would pull in the classic scene's code as well.
+    const load = /^orbit-(25|mid|3d)$/.test(asked)
+      ? () => import('/shared/scenes/harvest/orbit.js').then((m) => ({ createScene: (o) => m.createOrbitScene({ ...o, tier: asked.slice(6) }) }))
+      : () => import('/shared/scenes/harvest/scene.js')
+    track(lazyScene(harvestEl, load, {
+      runway: run, poster: poster && themed(poster), posterAlt: 'A satellite in orbit above Earth, scanning the west coast of North America with a soft beam of light.',
       scene: { look: 'full', theme: currentTheme() }, harness: { progress: () => clamp((runwayProgress(run) - start) / (1 - start)) },
     }))
   }

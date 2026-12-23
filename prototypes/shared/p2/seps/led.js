@@ -20,7 +20,7 @@ const hash = (c, r) => { const s = Math.sin(c * 127.1 + r * 311.7) * 43758.5453;
 function caption(slot) {
   if (slot === 1) {
     const from = howIWork.paragraphs[0].match(/(\d+\.\d) seconds/)[1]
-    const to = howIWork.paragraphs[1].match(/runs in (\d+\.\d) seconds/)[1]
+    const to = howIWork.paragraphs[0].match(/now takes (\d+\.\d) seconds/)[1]
     return `${from} s to ${to} s`
   }
   const places = [...new Set(work.map((w) => w.place))].reverse()

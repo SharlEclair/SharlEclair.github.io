@@ -347,17 +347,17 @@ export const config = {
     // high = tight chop. These are what the eye actually reads as "turbulent".
     // Past ~5 the waves become finer than the line spacing and read as noise
     // rather than as shape.
-    turbFreqX: 5.6,         // primary wave frequency along the line
-    turbFreqX2: 0.75,       // secondary frequency, multiplied against the first
-    turbFreqZ: 3.95,
-    turbFreqZ2: 4.5,
+    turbFreqX: 1.05,        // primary wave frequency along the line
+    turbFreqX2: 0.32,       // secondary frequency, multiplied against the first
+    turbFreqZ: 0.85,
+    turbFreqZ2: 0.5,
     // How fast the noise pattern itself travels, independent of flowSpeed. At 0
     // the lines move through a frozen wave pattern.
-    turbSpeed: 3.85,
+    turbSpeed: 1.5,
     // Per-line phase spread. 0 makes every line wobble in lockstep (reads as a
     // single moving sheet); higher values break the lines up individually. At 3
     // the lines are fully decorrelated from each other.
-    turbPhaseSpread: 3,
+    turbPhaseSpread: 0.6,
     // How strongly turbulence is concentrated where the flow is already
     // disturbed, vs applied uniformly across the field.
     //   1.0  only near the car and in the wake (calm field elsewhere)

@@ -14,7 +14,9 @@
       const q = new URLSearchParams(location.search)
       const theme = q.get('theme') === 'light' ? 'light' : 'dark'
       document.documentElement.dataset.theme = theme
-      runStandalone(() => import('/shared/scenes/sql/scene.js'), {
+      const scenes = import.meta.glob('/shared/scenes/sql3d/{tumbler3d,switchyard3d,loop-glass,loop-machine,loop-monolith}.js')
+      const asked = scenes[`/shared/scenes/sql3d/${(q.get('sql') ?? '').replace('-3d', '3d')}.js`]
+      runStandalone(asked ?? (() => import('/shared/scenes/sql/scene.js')), {
         scene: { theme },
         runway: 200,
         background: theme === 'light' ? '#e8e6db' : '#08080a',

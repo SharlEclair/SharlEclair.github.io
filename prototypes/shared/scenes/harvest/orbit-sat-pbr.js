@@ -1,13 +1,12 @@
 /**
- * orbit-sat-pbr.js : photoreal PBR build of the orbit satellite (tier '3d', dark theme only).
+ * orbit-sat-pbr.js : photoreal PBR build of the orbit satellite (tier '3d').
  *
- *   buildPbrSat(T, { bodyG, wingPivot, dishPitch }, own) ->
+ *   buildPbrSat(T, { bodyG, wingPivot, dishPitch }, own, await loadSatTextures(T)) ->
  *     { setVisible(b), setTheme(th), onPose({ cw, amp, t }), setExposure(v), setSunDir(vec3), envIntensity }
  *
  * Same conventions and dimensions as orbit-sat.js (+x flight, +y zenith, -y nadir, wings along +/-z, bus length 1).
  * Meshes are parented to the rig groups made by orbit-sat.js so its pose logic drives them.
- * Everything is generated in code: canvas MLI / cell / equipment atlases with normal and
- * roughness-metalness maps, a half-float equirect environment (dark space, warm sun disk, blue Earth glow)
+ * MLI, cell and equipment atlases (colour, normal, roughness-metalness) are baked files; the reflections come from a half-float equirect environment (dark space, warm sun disk, blue Earth glow)
  * that three prefilters itself (PMREM) because it is assigned through material.envMap, never scene.environment.
  * Geometry is merged per (material, parent): 9 draw calls.
  */
@@ -35,459 +34,21 @@ const SUN_DEF = [0.78, 0.32, -0.54]
 
 /* ------------------------------------------------------------------ canvases */
 
-function img(S, W = S, H = S) {
-  const cv = document.createElement('canvas')
-  cv.width = W
-  cv.height = H
-  const ctx = cv.getContext('2d')
-  const im = ctx.createImageData(W, H)
-  return { cv, ctx, im, d: im.data, W, H }
-}
-const flush = (o) => o.ctx.putImageData(o.im, 0, 0)
-const byte = (v) => (v < 0 ? 0 : v > 255 ? 255 : v)
+const TEX = ['foil-c', 'foil-n', 'foil-m', 'struct-c', 'struct-n', 'struct-m', 'cell-c', 'cell-m', 'dish', 'sheen', 'ao']
 
-function worleyMake(G, sig, rnd) {
-  const n = G * G
-  const o = { G, sx: new Float32Array(n), sy: new Float32Array(n), tx: new Float32Array(n), ty: new Float32Array(n), tn: new Float32Array(n) }
-  for (let i = 0; i < n; i++) {
-    o.sx[i] = rnd()
-    o.sy[i] = rnd()
-    o.tx[i] = (rnd() + rnd() + rnd() - 1.5) * sig * 1.6
-    o.ty[i] = (rnd() + rnd() + rnd() - 1.5) * sig * 1.6
-    o.tn[i] = rnd()
-  }
-  return o
-}
-const WO = { gx: 0, gy: 0, e: 0, tone: 0 }
-function worley(o, u, v) {
-  const G = o.G
-  const cx = Math.floor(u)
-  const cy = Math.floor(v)
-  let d1 = 1e9
-  let d2 = 1e9
-  let i1 = 0
-  let i2 = 0
-  for (let dy = -1; dy <= 1; dy++) {
-    const yy = cy + dy
-    const wy = ((yy % G) + G) % G
-    for (let dx = -1; dx <= 1; dx++) {
-      const xx = cx + dx
-      const wx = ((xx % G) + G) % G
-      const k = wy * G + wx
-      const ex = xx + o.sx[k] - u
-      const ey = yy + o.sy[k] - v
-      const d = ex * ex + ey * ey
-      if (d < d1) {
-        d2 = d1
-        i2 = i1
-        d1 = d
-        i1 = k
-      } else if (d < d2) {
-        d2 = d
-        i2 = k
-      }
-    }
-  }
-  const t = smooth((Math.sqrt(d2) - Math.sqrt(d1)) / 0.35)
-  const a = 0.5 + 0.5 * t
-  WO.gx = o.tx[i1] * a + o.tx[i2] * (1 - a)
-  WO.gy = o.ty[i1] * a + o.ty[i2] * (1 - a)
-  WO.e = t
-  WO.tone = o.tn[i1]
-}
-
-/** 2x2 atlas of MLI blankets (gold, silver, bronze kapton, white beta cloth) with crinkle normals. */
-function paintFoil(S) {
-  const C = img(S)
-  const N = img(S)
-  const M = img(S)
-  const h = S / 2
-  const defs = [
-    { c: [238, 168, 62], tone: 0.14, rough: 0.36, metal: 0.82, crease: 0.3, sig: 0.34 },
-    { c: [208, 212, 220], tone: 0.08, rough: 0.3, metal: 1, crease: 0.22, sig: 0.34 },
-    { c: [160, 98, 40], tone: 0.16, rough: 0.44, metal: 0.78, crease: 0.34, sig: 0.3 },
-    { c: [224, 224, 216], tone: 0.05, rough: 0.72, metal: 0.04, crease: 0.12, sig: 0.16 },
-  ]
-  defs.forEach((df, ti) => {
-    const ox = (ti % 2) * h
-    const oy = (ti >> 1) * h
-    const rnd = rng32(101 + ti * 17)
-    // tileable ridged value-noise height field: long soft crinkles with sharp creases, plus fine wrinkles
-    const lat = (G) => Float32Array.from({ length: G * G }, () => rnd())
-    const octs = [
-      { G: 5, w: 1.0, L: lat(5) },
-      { G: 11, w: 0.3, L: lat(11) },
-      { G: 26, w: 0.07, L: lat(26) },
-    ]
-    const hf = new Float32Array(h * h)
-    const cr = new Float32Array(h * h)
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < h; x++) {
-        let ht = 0
-        let ck = 0
-        for (const o of octs) {
-          const fx = (x / h) * o.G
-          const fy = (y / h) * o.G
-          const ix = Math.floor(fx)
-          const iy = Math.floor(fy)
-          const tx = smooth(fx - ix)
-          const ty = smooth(fy - iy)
-          const g = o.G
-          const a0 = o.L[(iy % g) * g + (ix % g)]
-          const a1 = o.L[(iy % g) * g + ((ix + 1) % g)]
-          const a2 = o.L[((iy + 1) % g) * g + (ix % g)]
-          const a3 = o.L[((iy + 1) % g) * g + ((ix + 1) % g)]
-          const n = a0 + (a1 - a0) * tx + (a2 - a0) * ty + (a0 - a1 - a2 + a3) * tx * ty
-          const d = Math.abs(2 * n - 1)
-          ht += o.w * (1 - d) * (1 - d)
-          ck += o.w * (1 - smooth(d / 0.16))
-        }
-        hf[y * h + x] = ht
-        cr[y * h + x] = ck
-      }
-    }
-    const Bw = worleyMake(34, df.sig * 0.22, rnd)
-    const kk = df.sig < 0.2 ? 6 : df.sig > 0.3 ? 17 : 15
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < h; x++) {
-        const xl = (x + h - 1) % h
-        const xr = (x + 1) % h
-        const yu = (y + h - 1) % h
-        const yd = (y + 1) % h
-        let gx = (hf[y * h + xr] - hf[y * h + xl]) * 0.5 * kk
-        let gy = (hf[yd * h + x] - hf[yu * h + x]) * 0.5 * kk
-        worley(Bw, ((x + 0.5) / h) * Bw.G, ((y + 0.5) / h) * Bw.G)
-        gx += WO.gx
-        gy += WO.gy
-        const toneB = WO.tone
-        const dk = Math.min(1, cr[y * h + x] * 0.55) * df.crease
-        const sh = (1 + (toneB - 0.5) * df.tone * 2) * (1 - dk) * (1 + 0.08 * (gx * 0.5 - gy * 0.7))
-        const il = 1 / Math.sqrt(gx * gx + gy * gy + 1)
-        const i = ((oy + y) * S + ox + x) * 4
-        C.d[i] = byte(df.c[0] * sh)
-        C.d[i + 1] = byte(df.c[1] * sh)
-        C.d[i + 2] = byte(df.c[2] * sh)
-        C.d[i + 3] = 255
-        N.d[i] = byte((-gx * il * 0.5 + 0.5) * 255)
-        N.d[i + 1] = byte((gy * il * 0.5 + 0.5) * 255)
-        N.d[i + 2] = byte((il * 0.5 + 0.5) * 255)
-        N.d[i + 3] = 255
-        M.d[i] = 0
-        M.d[i + 1] = byte((df.rough * (0.85 + 0.3 * toneB) + dk * 0.3) * 255)
-        M.d[i + 2] = byte(df.metal * 255)
-        M.d[i + 3] = 255
-      }
-    }
+/** Load the baked atlases (public/textures/sat, painted in code by the version of this file in commit 1dc21c2). */
+export async function loadSatTextures(T) {
+  const loader = new T.TextureLoader()
+  const list = await Promise.all(TEX.map((n) => loader.loadAsync(`/textures/sat/${n}.webp`)))
+  const out = {}
+  TEX.forEach((n, i) => {
+    const t = list[i]
+    t.colorSpace = /-[nm]$/.test(n) ? T.NoColorSpace : T.SRGBColorSpace
+    t.anisotropy = 8
+    if (n === 'dish') t.wrapS = t.wrapT = T.RepeatWrapping
+    out[n] = t
   })
-  flush(C)
-  flush(N)
-  flush(M)
-  return { c: C.cv, n: N.cv, m: M.cv }
-}
-
-/** 2x2 atlas: brushed aluminium, white louvre radiator, dark anodised plate, carbon weave. */
-function paintStruct(S) {
-  const C = img(S)
-  const N = img(S)
-  const M = img(S)
-  const h = S / 2
-  const rnd = rng32(7)
-  const px = (ox, oy, x, y, r, g, b, nx, ny, ro, me) => {
-    const i = ((oy + y) * S + ox + x) * 4
-    C.d[i] = byte(r)
-    C.d[i + 1] = byte(g)
-    C.d[i + 2] = byte(b)
-    C.d[i + 3] = 255
-    const l = 1 / Math.sqrt(nx * nx + ny * ny + 1)
-    N.d[i] = byte((nx * l * 0.5 + 0.5) * 255)
-    N.d[i + 1] = byte((ny * l * 0.5 + 0.5) * 255)
-    N.d[i + 2] = byte((l * 0.5 + 0.5) * 255)
-    N.d[i + 3] = 255
-    M.d[i] = 0
-    M.d[i + 1] = byte(ro * 255)
-    M.d[i + 2] = byte(me * 255)
-    M.d[i + 3] = 255
-  }
-  // tile 0 brushed aluminium
-  {
-    const streak = new Float32Array(h)
-    let v = 0
-    for (let y = 0; y < h; y++) {
-      v = v * 0.55 + (rnd() - 0.5) * 0.9
-      streak[y] = v
-    }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < h; x++) {
-        const n = rnd() - 0.5
-        const sh = 1 + streak[y] * 0.1 + n * 0.05 + (x / h - 0.5) * 0.04
-        px(0, 0, x, y, 178 * sh, 184 * sh, 194 * sh, n * 0.05, streak[y] * 0.2 + n * 0.08, 0.3 + streak[y] * 0.08, 1)
-      }
-    }
-  }
-  // tile 1 radiator with louvres, frame and screws
-  {
-    const pitch = 16
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < h; x++) {
-        const n = rnd() - 0.5
-        const border = 22
-        const inFrame = x < border || y < border || x >= h - border || y >= h - border
-        if (inFrame) {
-          let s = 1 + n * 0.03
-          let nx = 0
-          let ny = 0
-          const ed = Math.min(x, y, h - 1 - x, h - 1 - y)
-          if (ed === border - 1) s *= 0.7
-          if (ed === 0) s *= 0.8
-          // screws every 64 px along the border
-          const sx = ((x + 32) % 64) - 32
-          const sy = ((y + 32) % 64) - 32
-          const on = (x < border || x >= h - border) && Math.hypot(x < border ? x - 11 : x - (h - 11), sy) < 4.5
-          const on2 = (y < border || y >= h - border) && Math.hypot(sx, y < border ? y - 11 : y - (h - 11)) < 4.5
-          if (on || on2) {
-            s *= 0.45
-            nx = n * 0.4
-          }
-          px(h, 0, x, y, 218 * s, 220 * s, 224 * s, nx, ny, 0.5, 0.3)
-        } else {
-          const ph = (y - border) % pitch
-          let s = 1 + n * 0.02
-          let ny = 0
-          let a = 1
-          if (ph < 3) {
-            a = 0.62
-            ny = -0.8
-          } else {
-            s *= 1 - (ph - 3) * 0.006
-            ny = ph < 9 ? 0.3 : 0.05
-          }
-          if (((x - border) % 120) < 2) a *= 0.72
-          px(h, 0, x, y, 238 * s * a, 240 * s * a, 242 * s * a, 0, ny, 0.52 + (ph < 3 ? 0.2 : 0), 0.04)
-        }
-      }
-    }
-  }
-  // tile 2 dark anodised equipment plate with a silver data plate (bars and fields, no text)
-  {
-    const pl = { x0: 0.14 * h, x1: 0.86 * h, y0: 0.3 * h, y1: 0.7 * h }
-    const bars = []
-    {
-      let bx = pl.x0 + 14
-      while (bx < pl.x0 + (pl.x1 - pl.x0) * 0.6) {
-        const w = 2 + Math.floor(rnd() * 5)
-        bars.push([bx, bx + w])
-        bx += w + 2 + Math.floor(rnd() * 5)
-      }
-    }
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < h; x++) {
-        const n = rnd() - 0.5
-        let r = 32 + n * 8
-        let g = 34 + n * 8
-        let b = 42 + n * 9
-        let ro = 0.52
-        let me = 0.5
-        let nx = n * 0.1
-        let ny = n * 0.1
-        const inPlate = x >= pl.x0 && x < pl.x1 && y >= pl.y0 && y < pl.y1
-        if (inPlate) {
-          r = 192 + n * 6
-          g = 196 + n * 6
-          b = 202 + n * 6
-          ro = 0.34
-          me = 0.92
-          nx = ny = 0
-          const edge = Math.min(x - pl.x0, pl.x1 - 1 - x, y - pl.y0, pl.y1 - 1 - y)
-          if (edge < 3) {
-            r *= 0.6
-            g *= 0.6
-            b *= 0.62
-          }
-          const lx = x - pl.x0
-          const ly = y - pl.y0
-          if (ly > 14 && ly < (pl.y1 - pl.y0) * 0.55) {
-            for (const bb of bars) if (x >= bb[0] && x < bb[1]) { r = g = b = 22; ro = 0.6 }
-          }
-          const fx = lx - (pl.x1 - pl.x0) * 0.64
-          if (fx > 0 && fx < (pl.x1 - pl.x0) * 0.32) {
-            const row = Math.floor((ly - 14) / 30)
-            if (row >= 0 && row < 5 && (ly - 14) % 30 < 14) {
-              const k = Math.floor(fx / (3 + (row % 3) * 5))
-              if (k % 2 === 0) { r = g = b = 26; ro = 0.6 }
-            }
-          }
-          if (ly > (pl.y1 - pl.y0) * 0.7 && ly < (pl.y1 - pl.y0) * 0.86 && lx > 12 && lx < (pl.x1 - pl.x0) * 0.5) {
-            r = 190; g = 36; b = 28; me = 0.1; ro = 0.6
-          }
-          for (const [cx, cy] of [[pl.x0 + 8, pl.y0 + 8], [pl.x1 - 8, pl.y0 + 8], [pl.x0 + 8, pl.y1 - 8], [pl.x1 - 8, pl.y1 - 8]]) {
-            if (Math.hypot(x - cx, y - cy) < 3.5) { r = g = b = 90 }
-          }
-        } else {
-          // connector pin row above the plate
-          if (y > 0.14 * h && y < 0.2 * h && x > 0.2 * h && x < 0.8 * h) {
-            const d = Math.hypot(((x - 0.2 * h) % 26) - 13, y - 0.17 * h)
-            if (d < 5.5) { r = 210; g = 165; b = 70; me = 1; ro = 0.3 }
-          }
-          // grid of fasteners at the corners
-          for (const [cx, cy] of [[14, 14], [h - 14, 14], [14, h - 14], [h - 14, h - 14]]) {
-            if (Math.hypot(x - cx, y - cy) < 6) { r = g = b = 150; me = 1; ro = 0.35 }
-          }
-        }
-        px(0, h, x, y, r, g, b, nx, ny, ro, me)
-      }
-    }
-  }
-  // tile 3 carbon twill weave
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < h; x++) {
-      const a = ((x >> 3) + (y >> 3)) & 1
-      const v = a ? (x & 7) / 7 : (y & 7) / 7
-      const s = 0.55 + 0.9 * v
-      px(h, h, x, y, 32 * s, 33 * s, 39 * s, a ? (v - 0.5) * 0.7 : 0, a ? 0 : (v - 0.5) * 0.7, 0.3 + (rnd() - 0.5) * 0.04, 0.15)
-    }
-  }
-  flush(C)
-  flush(N)
-  flush(M)
-  return { c: C.cv, n: N.cv, m: M.cv }
-}
-
-/** One solar panel: silver frame, 10 x 8 blue-black cells with cut corners, busbars, fingers. */
-function paintCells(S) {
-  const CC = img(S)
-  const MC = img(S)
-  const c = CC.ctx
-  const m = MC.ctx
-  c.fillStyle = 'rgb(180,186,198)'
-  c.fillRect(0, 0, S, S)
-  m.fillStyle = 'rgb(0,88,236)'
-  m.fillRect(0, 0, S, S)
-  const mg = 28
-  c.fillStyle = 'rgb(44,48,58)'
-  c.fillRect(mg, mg, S - 2 * mg, S - 2 * mg)
-  m.fillStyle = 'rgb(0,150,150)'
-  m.fillRect(mg, mg, S - 2 * mg, S - 2 * mg)
-  const cols = 10
-  const rows = 8
-  const cw = (S - 2 * mg) / cols
-  const ch = (S - 2 * mg) / rows
-  const rnd = rng32(55)
-  const gap = 3
-  const oct = (x, y, w, hh, k) => {
-    const p = new Path2D()
-    p.moveTo(x + k, y)
-    p.lineTo(x + w - k, y)
-    p.lineTo(x + w, y + k)
-    p.lineTo(x + w, y + hh - k)
-    p.lineTo(x + w - k, y + hh)
-    p.lineTo(x + k, y + hh)
-    p.lineTo(x, y + hh - k)
-    p.lineTo(x, y + k)
-    p.closePath()
-    return p
-  }
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const x = mg + i * cw + gap
-      const y = mg + j * ch + gap
-      const w = cw - 2 * gap
-      const hh = ch - 2 * gap
-      const p = oct(x, y, w, hh, 9)
-      const t = rnd()
-      const g = c.createLinearGradient(x, y, x + w * 0.4, y + hh)
-      g.addColorStop(0, `rgb(${22 + t * 8},${36 + t * 12},${96 + t * 26})`)
-      g.addColorStop(1, `rgb(${10 + t * 5},${17 + t * 7},${54 + t * 16})`)
-      c.fillStyle = g
-      c.fill(p)
-      m.fillStyle = 'rgb(0,26,120)'
-      m.fill(p)
-      // faint AR coating streak
-      const g2 = c.createLinearGradient(x, y, x + w, y + hh * 0.6)
-      g2.addColorStop(0, 'rgba(70,110,220,0)')
-      g2.addColorStop(0.5, 'rgba(70,110,220,0.14)')
-      g2.addColorStop(1, 'rgba(70,110,220,0)')
-      c.fillStyle = g2
-      c.fill(p)
-      // fingers
-      c.fillStyle = 'rgba(120,150,230,0.045)'
-      for (let f = 6; f < hh - 2; f += 6) c.fillRect(x + 3, y + f, w - 6, 1)
-      // busbars
-      for (const bx of [0.25, 0.5, 0.75]) {
-        c.fillStyle = 'rgba(190,198,218,0.95)'
-        c.fillRect(Math.round(x + w * bx) - 1, y + 2, 3, hh - 4)
-        m.fillStyle = 'rgb(0,60,240)'
-        m.fillRect(Math.round(x + w * bx) - 1, y + 2, 2.4, hh - 4)
-      }
-      // interconnect tabs between rows
-      if (j < rows - 1) {
-        c.fillStyle = 'rgb(170,176,190)'
-        c.fillRect(x + w * 0.5 - 4, y + hh, 8, gap * 2)
-      }
-    }
-  }
-  c.strokeStyle = 'rgb(86,92,104)'
-  c.lineWidth = 2
-  c.strokeRect(mg - 1, mg - 1, S - 2 * mg + 2, S - 2 * mg + 2)
-  for (const [fx, fy] of [[14, 14], [S - 14, 14], [14, S - 14], [S - 14, S - 14], [S / 2, 14], [S / 2, S - 14], [14, S / 2], [S - 14, S / 2]]) {
-    c.fillStyle = 'rgb(226,230,238)'
-    c.beginPath()
-    c.arc(fx, fy, 5, 0, Math.PI * 2)
-    c.fill()
-    c.fillStyle = 'rgb(90,96,108)'
-    c.beginPath()
-    c.arc(fx, fy, 2, 0, Math.PI * 2)
-    c.fill()
-  }
-  return { c: CC.cv, m: MC.cv }
-}
-
-function paintDish() {
-  const cv = document.createElement('canvas')
-  cv.width = 512
-  cv.height = 128
-  const c = cv.getContext('2d')
-  c.fillStyle = 'rgb(238,240,244)'
-  c.fillRect(0, 0, 512, 128)
-  c.fillStyle = 'rgba(70,78,96,0.22)'
-  for (let k = 0; k < 24; k++) c.fillRect(Math.round((k / 24) * 512) - 1, 0, 2, 128)
-  for (const v of [0.3, 0.55, 0.78]) {
-    c.fillStyle = 'rgba(70,78,96,0.14)'
-    c.fillRect(0, v * 128, 512, 1.5)
-  }
-  return cv
-}
-
-function paintSheen() {
-  const cv = document.createElement('canvas')
-  cv.width = 256
-  cv.height = 64
-  const c = cv.getContext('2d')
-  c.fillStyle = '#000'
-  c.fillRect(0, 0, 256, 64)
-  c.save()
-  c.transform(1, 0, -0.4, 1, 0.2 * 256, 0)
-  const g = c.createLinearGradient(256 * 0.36, 0, 256 * 0.64, 0)
-  g.addColorStop(0, 'rgba(255,255,255,0)')
-  g.addColorStop(0.5, 'rgba(255,255,255,1)')
-  g.addColorStop(1, 'rgba(255,255,255,0)')
-  c.fillStyle = g
-  c.fillRect(-256, 0, 256 * 3, 64)
-  c.restore()
-  return cv
-}
-
-function paintAO() {
-  const cv = document.createElement('canvas')
-  cv.width = 64
-  cv.height = 64
-  const c = cv.getContext('2d')
-  const g = c.createRadialGradient(32, 32, 4, 32, 32, 32)
-  g.addColorStop(0, 'rgba(0,0,0,0.62)')
-  g.addColorStop(0.55, 'rgba(0,0,0,0.3)')
-  g.addColorStop(1, 'rgba(0,0,0,0)')
-  c.fillStyle = g
-  c.fillRect(0, 0, 64, 64)
-  return cv
+  return out
 }
 
 /** Half-float equirect: dark space, warm sun disk, blue Earth glow from below, thin limb band. */
@@ -707,7 +268,7 @@ function profNormals(pts) {
 
 /* ------------------------------------------------------------------ the build */
 
-export function buildPbrSat(T, rig, own) {
+export function buildPbrSat(T, rig, own, maps) {
   const { bodyG, wingPivot, dishPitch } = rig
   const V = (x, y, z) => new T.Vector3(x, y, z)
   const track = (o) => {
@@ -715,34 +276,11 @@ export function buildPbrSat(T, rig, own) {
     return o
   }
 
-  // textures
-  const foil = paintFoil(1024)
-  const stru = paintStruct(1024)
-  const cell = paintCells(1024)
-  const dishCv = paintDish()
-  const mkTex = (cv, srgb, wrap) => {
-    const t = track(new T.CanvasTexture(cv))
-    t.colorSpace = srgb ? T.SRGBColorSpace : T.NoColorSpace
-    t.anisotropy = 8
-    if (wrap) {
-      t.wrapS = T.RepeatWrapping
-      t.wrapT = T.RepeatWrapping
-    }
-    return t
-  }
   const tx = {
-    foilC: mkTex(foil.c, true),
-    foilN: mkTex(foil.n, false),
-    foilM: mkTex(foil.m, false),
-    stC: mkTex(stru.c, true),
-    stN: mkTex(stru.n, false),
-    stM: mkTex(stru.m, false),
-    ceC: mkTex(cell.c, true),
-    ceM: mkTex(cell.m, false),
-    dish: mkTex(dishCv, true, true),
-    sheen: mkTex(paintSheen(), true),
-    ao: mkTex(paintAO(), true),
+    foilC: maps['foil-c'], foilN: maps['foil-n'], foilM: maps['foil-m'], stC: maps['struct-c'], stN: maps['struct-n'], stM: maps['struct-m'],
+    ceC: maps['cell-c'], ceM: maps['cell-m'], dish: maps.dish, sheen: maps.sheen, ao: maps.ao,
   }
+  Object.values(tx).forEach(track)
   tx.sheen.channel = 1
   const envTex = track(makeEnv(T))
 
@@ -757,7 +295,7 @@ export function buildPbrSat(T, rig, own) {
   const M = {
     foil: phys('foil', {
       map: tx.foilC, normalMap: tx.foilN, normalScale: new T.Vector2(1.1, 1.1), roughnessMap: tx.foilM, metalnessMap: tx.foilM,
-      roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 1.5, clearcoat: 0.2, clearcoatRoughness: 0.3,
+      roughness: 1, metalness: 1, vertexColors: true, envMapIntensity: 1.0, clearcoat: 0.2, clearcoatRoughness: 0.3,
     }),
     struct: phys('struct', {
       map: tx.stC, normalMap: tx.stN, roughnessMap: tx.stM, metalnessMap: tx.stM, roughness: 1, metalness: 1,
@@ -765,7 +303,7 @@ export function buildPbrSat(T, rig, own) {
     }),
     cell: phys('cell', {
       map: tx.ceC, roughnessMap: tx.ceM, metalnessMap: tx.ceM, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.05,
-      envMapIntensity: 2.4, emissive: 0x9fb4ff, emissiveMap: tx.sheen, emissiveIntensity: 0,
+      envMapIntensity: 2.4, emissive: 0xffd9a8, emissiveMap: tx.sheen, emissiveIntensity: 0,
     }),
     dish: phys('dish', {
       map: tx.dish, vertexColors: true, roughness: 0.36, metalness: 0.2, clearcoat: 0.5, clearcoatRoughness: 0.2, envMapIntensity: 1.3,
@@ -777,7 +315,7 @@ export function buildPbrSat(T, rig, own) {
     rim: track(new T.MeshBasicMaterial({ color: 0x5fe6ff, toneMapped: false })),
     ao: track(new T.MeshBasicMaterial({ color: 0x000000, map: tx.ao, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })),
   }
-  M.cell.color.setScalar(1)
+  M.cell.color.set(0x8e93a8)
   M.cell.emissiveMap.offset.x = 0
 
   /* geometry buckets */
@@ -1209,9 +747,10 @@ export function buildPbrSat(T, rig, own) {
     setTheme(th) {
       if (th?.thread) M.rim.color.set(th.thread)
     },
-    onPose({ cw = 1, amp = 0, t = 0 }) {
-      M.cell.color.setScalar(0.55 + 0.45 * Math.max(0, cw))
-      M.cell.emissiveIntensity = amp * 0.75
+    onPose() {},
+    /** A soft reflection that slides across the panels: t 0..1 across, k strength. */
+    setGlint(t, k) {
+      M.cell.emissiveIntensity = k
       tx.sheen.offset.x = 0.5 - t
     },
     /** Scales every PBR reflection (additive setter). 1 = authored. */

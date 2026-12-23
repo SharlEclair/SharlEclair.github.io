@@ -23,7 +23,7 @@ const icon = {
   moon: '<svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg>',
 }
 
-const BOOT = `<script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('portfolio-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t}catch(e){d.dataset.theme='dark'}try{var q=new URLSearchParams(location.search),f=q.get('font')||'',m=q.get('mono')||(/plex/.test(f)?'plex':''),s=q.get('serif')||(/nineties/.test(f)?'nineties':'');if(m==='plex'){d.dataset.mono='plex';var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap';document.head.appendChild(l)}if(s==='nineties')d.dataset.serif='nineties'}catch(e){}})()</script>`
+const BOOT = `<script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('portfolio-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t}catch(e){d.dataset.theme='dark'}try{var q=new URLSearchParams(location.search),f=q.get('font')||'',m=q.get('mono')||(/plex/.test(f)?'plex':''),s=q.get('serif')||(/nineties/.test(f)?'nineties':'');if(m==='plex'){d.dataset.mono='plex';var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap';document.head.appendChild(l)}if(s){d.dataset.serif=s;var u={imbue:'g:Imbue:opsz,wght@10..100,300..500',instrument:'g:Instrument+Serif',playfair:'g:Playfair:opsz,wght@5..1200,300..500',gambarino:'f:gambarino@400',melodrama:'f:melodrama@400'}[s];if(typeof u==='string'){var k=document.createElement('link');k.rel='stylesheet';k.href=(u[0]==='g'?'https://fonts.googleapis.com/css2?family=':'https://api.fontshare.com/v2/css?f[]=')+u.slice(2)+'&display=swap';document.head.appendChild(k)}}}catch(e){}})()</script>`
 
 function head(title, id, extra = '') {
   return `<!doctype html>
@@ -39,7 +39,7 @@ function head(title, id, extra = '') {
 ${BOOT}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter:wght@400..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300..500&family=Inter:wght@400..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400&display=swap">
 <link rel="stylesheet" href="/shared/ui/base.css">
 <link rel="stylesheet" href="/shared/p2/page.css">
 <link rel="stylesheet" href="/shared/ui/fonts.css">
@@ -65,7 +65,7 @@ function topbar(id, home = true) {
 }
 
 function project(p, i, profile) {
-  const viz = { 'f1-pitwall': 'f1', 'transit-desert': 'transit', 'sql-agent': 'sql', 'harvest-surprise': 'harvest' }[p.id]
+  const viz = { 'f1-pitwall': 'f1', 'transit-desert': 'transit', 'sql-agent': 'sql', 'fraud-investigator': 'fraud', 'harvest-surprise': 'harvest' }[p.id]
   const runway = 200
   const facts = p.facts?.length ? `<ul class="facts" role="list">${p.facts.map(([k, v]) => `<li><b>${esc(v)}</b><span>${esc(k)}</span></li>`).join('')}</ul>` : ''
   const stack = `<ul class="stack" role="list">${p.stack.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>`
@@ -141,7 +141,7 @@ ${sep(2)}
 <div class="contact-copy">
 <p class="eyebrow">Contact</p>
 <h2 id="contact-h" class="serif-caps">Say hello</h2>
-<p class="lead">The console on the right is live: up and down to choose, A to open.</p>
+<p class="lead">Or open them from the console.</p>
 <ul class="links" role="list">
 <li><a href="mailto:${person.email}">${esc(person.email)}<small>Email</small></a></li>
 <li><a href="${person.linkedin.url}" target="_blank" rel="noopener">${esc(person.linkedin.label)}<small>Profile</small></a></li>
@@ -152,7 +152,7 @@ ${sep(2)}
 <img class="gb-poster contact-poster" src="/posters/gameboy-contact.jpg" alt="A translucent handheld console showing the contact menu: email, LinkedIn and GitHub." width="560" height="1053">
 </section>
 </main>
-<footer class="foot"><span>${esc(person.name)} · ${esc(person.location)}</span><span>Built with three.js. Light and dark follow your system.</span></footer>
+<footer class="foot"><span>${esc(person.name)} · ${esc(person.location)}</span><span>Built with three.js</span></footer>
 <script type="module" src="/variants/${id}/main.js"></script>
 </body>
 </html>
@@ -188,4 +188,11 @@ for (const [id, profile] of [['08-handheld-hero', 'hero']]) {
   writeFileSync(`${dir}/projects.html`, archivePage(id))
   writeFileSync(`${dir}/main.js`, `import { initPage } from '/shared/p2/page.js'\ninitPage({ profile: '${profile}' })\n`)
   console.log('wrote', id)
+  // The site root is this variant, with links that stay at the root
+  if (id === '08-handheld-hero') {
+    const atRoot = (html) => html.replaceAll(`/variants/${id}/index.html#`, '/#').replaceAll(`/variants/${id}/index.html"`, '/"').replaceAll(`/variants/${id}/projects.html`, '/projects.html')
+    writeFileSync(`${ROOT}/index.html`, atRoot(page(id, profile)))
+    writeFileSync(`${ROOT}/projects.html`, atRoot(archivePage(id)))
+    console.log('wrote / and /projects.html')
+  }
 }

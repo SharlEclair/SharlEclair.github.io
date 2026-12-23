@@ -19,14 +19,14 @@ export const person = {
 export const howIWork = {
   title: 'How I work',
   paragraphs: [
-    'I get annoyed by things that are slow for no reason. A coursebook build that took 389.9 seconds. A pipeline that trusted data nobody checked. A system that behaves like a black box.',
-    'A broken system is just a problem that gives you clues instead of answers. I find the friction, then write the version without it: that build now runs in 34.2 seconds, and a content-check audit I ran cut false alarms by 68%.',
-    'Computer Science with Honours in AI/ML, now finishing a Master of Data Science at RMIT. Off the clock, I’m watching F1 tech breakdowns or Paper Rex pushing into enemy spawn on defence.',
+    'I get annoyed by things that are slow for no reason. Building a coursebook at Spectrum Tuition took 389.9 seconds. It now takes 34.2 seconds, and the output still matches the original.',
+    'I don’t trust data until something has checked it, and I check the checks too. One audit led to 21 fixes and 68% fewer false alarms.',
+    'I studied Computer Science with Honours in AI/ML, and I’m finishing a Master of Data Science at RMIT. Outside work I’m watching F1 tech breakdowns, or Paper Rex pushing into enemy spawn on defence.',
   ],
 }
 
 /**
- * The four featured projects, in display order. `animation` names the WebGL piece that belongs to the
+ * The five featured projects, in display order. `animation` names the WebGL piece that belongs to the
  * project ('f1' | 'transit' | null). Projects with null need a lighter, variant-designed visual.
  */
 export const projects = [
@@ -37,7 +37,7 @@ export const projects = [
     kind: 'Data platform',
     animation: 'f1',
     summary:
-      'Formula 1 produces huge amounts of live timing data, and some of it is wrong. I built a system that collects it automatically every week, runs 23 checks on it, and proves that all 84,140 laps from 88 race sessions arrive safely in a cloud database, with none lost or altered.',
+      'Formula 1 produces a lot of live timing data, and some of it is wrong. This pipeline collects it every week, checks it, and loads it into a cloud database without losing or altering a lap.',
     facts: [
       ['Laps accounted for', '84,140'],
       ['Race sessions', '88'],
@@ -53,7 +53,7 @@ export const projects = [
     kind: 'Geospatial analysis',
     animation: 'transit',
     summary:
-      'Some parts of a city are hard to get out of without a car. I mapped a city into more than 10,000 small squares and measured how long it takes to reach places from each one. Modelling 177 planned metro stations shows travel time falling in about one square in five (20.2%).',
+      'Some parts of a city are hard to get out of without a car. I split Mumbai into small squares, measured how long it takes to reach places from each one, then added the planned metro stations to see where trips get faster.',
     facts: [
       ['Grid squares', '10,000+'],
       ['Planned stations modelled', '177'],
@@ -73,7 +73,7 @@ export const projects = [
     kind: 'Agentic AI',
     animation: null,
     summary:
-      'Most people can’t ask a database a question without knowing a query language. This tool lets you ask in plain English: an AI writes the database query, safety checks review it before it runs, and if it fails, the tool diagnoses the error and fixes it itself. It went from 9 correct answers to a perfect 10 out of 10 on a test set, and 45 automated tests keep it reliable.',
+      'You ask in plain English, an AI writes the database query, and safety checks review it before it runs. If it fails, the tool diagnoses the error and fixes it itself.',
     facts: [
       ['Correct, first attempt', '9 / 10'],
       ['Correct, after self-healing', '10 / 10'],
@@ -83,16 +83,31 @@ export const projects = [
     repo: 'https://github.com/SharlEclair/home-credit-agent',
   },
   {
+    // Figures: README of the repo. 2.6% = share of the weeks 21 to 23 test split between the two thresholds (2.57%).
+    id: 'fraud-investigator',
+    title: 'Card Fraud Investigator',
+    year: '2026',
+    kind: 'Machine learning',
+    animation: null,
+    summary:
+      'Most card payments are easy to call, so a fast model approves or blocks those straight away. The uncertain few go to a language model that reads the case before deciding. It improved most when I gave it more to read: the first model’s reasons and the card’s recent history.',
+    facts: [
+      ['Transactions in the dataset', '590,540'],
+      ['Uncertain, sent to the AI', '2.6%'],
+      ['Automated tests', '43'],
+    ],
+    stack: ['Python', 'LightGBM', 'SHAP', 'Qwen3.5-4B', 'LoRA', 'FastAPI'],
+    repo: 'https://github.com/SharlEclair/ieee-cis-fraud-rlvr',
+  },
+  {
     id: 'harvest-surprise',
     title: 'Harvest Surprise',
     year: '2026',
     kind: 'Research',
     animation: null,
     summary:
-      'Can free satellite photos tell us how the economy is doing? I tested it. Satellite images of three California reservoirs tracked their real water levels closely, and those water levels helped predict how much rice farmers plant, even on years the model hadn’t seen.',
-    facts: [
-      ['Reservoirs measured', '3'],
-    ],
+      'Can free satellite photos say anything about the economy? I measured three California reservoirs from orbit. The readings tracked the real water levels closely, and helped predict how much rice farmers plant, even in years the model hadn’t seen.',
+    facts: [],
     stack: ['Sentinel-2', 'Planetary Computer', 'Python', 'FastAPI', 'DuckDB'],
     repo: 'https://github.com/SharlEclair/harvest-surprise',
   },
@@ -102,7 +117,7 @@ export const projects = [
  * Additional work for the future /projects archive. One line each, no claims beyond these.
  */
 export const archive = [
-  { title: 'F1 Strategy Engine', kind: 'Simulation', year: '2026', line: 'Could an undercut have won Monza 2024? 10,000 race permutations evaluated in about 0.2 seconds; the honest answer is a coin toss (53.77%).', repo: 'https://github.com/SharlEclair/f1-strategy-engine' },
+  { title: 'F1 Strategy Engine', kind: 'Simulation', year: '2026', line: 'Could an undercut have won Monza 2024? 10,000 race permutations evaluated in about 0.2 seconds; it comes out close to a coin toss (53.77%).', repo: 'https://github.com/SharlEclair/f1-strategy-engine' },
   { title: 'MILP Roster Optimizer', kind: 'Optimisation', year: '2026', line: 'An exact fantasy-roster optimiser for the Valorant Champions Tour. Mean solve time 8.76 ms on a 28-player pool.', repo: 'https://github.com/SharlEclair/vct-prediction-engine' },
   { title: 'AssignMate', kind: 'Team hackathon', year: '2026', line: 'An assignment workspace with a rule-based AI guardrail that refuses by default. Built with a team; 765 tests.', repo: 'https://github.com/SharlEclair/rmit-hackathon' },
   { title: 'Retail Supplier Scorecard', kind: 'Exercise', year: '2026', line: 'A weekly supplier scorecard on public sample data with Power Query, Excel and Power Automate.' },

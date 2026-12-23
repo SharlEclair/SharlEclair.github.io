@@ -53,7 +53,7 @@ export const PRESETS = {
   optimised: {
     dark: {
       ...CLASSIC_COMMON,
-      lines: 170, sheets: 2, points: 18, taper: 0.5, endFade: 0.3, edgeSoft: 1, widthVar: 0.55, alphaVar: 0.4,
+      lines: 170, sheets: 2, points: 72, taper: 0.5, endFade: 0.3, edgeSoft: 1, widthVar: 0.55, alphaVar: 0.4,
       laneBias: 1.35, bandWidth: 1.2, vortex: 0,
       thickness: 4.2, opacity: 0.5, additive: 1,
       colFar: '#cba6c3', colMid: '#886593', colNear: '#e5113c', nearGain: 2.3, colSep: '#e23e64',
@@ -61,7 +61,7 @@ export const PRESETS = {
     },
     light: {
       ...CLASSIC_COMMON,
-      lines: 170, sheets: 2, points: 18, taper: 0.5, endFade: 0.3, edgeSoft: 1, widthVar: 0.55, alphaVar: 0.4,
+      lines: 170, sheets: 2, points: 72, taper: 0.5, endFade: 0.3, edgeSoft: 1, widthVar: 0.55, alphaVar: 0.4,
       laneBias: 1.35, bandWidth: 1.2, vortex: 0,
       thickness: 3.6, opacity: 0.8, additive: 0,
       colFar: '#566690', colMid: '#3a4f8f', colNear: '#ff3b2a', nearGain: 1, colSep: '#ff4a2a',
@@ -89,7 +89,7 @@ export const CURRENT_FIELDS = [
     ['endFade', 'Fade at ends', 0, 1, 0.01],
     ['widthVar', 'Thickness variety', 0, 1, 0.01],
     ['alphaVar', 'Opacity variety', 0, 1, 0.01],
-    ['points', 'Ribbon points', 4, 48, 1],
+    ['points', 'Ribbon points', 4, 96, 1],
     ['length', 'Trail length', 4, 60, 0.5],
     ['cycleRatio', 'Recycle distance (x length)', 1.1, 4, 0.05],
   ]],

@@ -5,6 +5,8 @@
  *   ?harvest=orbit-25   2.5D print: flat layers, ortho camera           (tier '25')
  *   ?harvest=orbit-mid  halftone instrument: 3D objects, ortho camera   (tier 'mid')
  *   ?harvest=orbit-3d   night pass: real 3D, perspective camera         (tier '3d')
+ *                       No story beats, lens or labels: the satellite rides its orbit at a constant rate with scroll and the
+ *                       spot it scans drifts along a little (updateCruise). Everything below about the storyboard is 25 / mid.
  *
  * Spec: prototypes/.logs/harvest-orbit-design.md. This file owns the camera, the layout (orbit-layout.js), the storyboard timeline,
  * stars, space lift, scan beam, orbit ring and the DOM labels (orbit-labels.js). The satellite is orbit-sat.js, the planet
@@ -117,7 +119,7 @@ void main() {
   vSide = aCorner.y * w;
 }`
 const RING_FRAG = /* glsl */ `
-uniform vec3 uSolid; uniform vec3 uSoft; uniform float uHead; uniform float uSolidA; uniform float uSoftA; uniform float uOn; uniform float uFront;
+uniform vec3 uSolid; uniform vec3 uSoft; uniform float uHead; uniform float uSolidA; uniform float uSoftA; uniform float uOn; uniform float uFront; uniform float uTrail;
 varying float vTh; varying float vLen; varying float vSide; varying float vF;
 void main() {
   if ((vF > 0.0 ? 1.0 : 0.0) != uFront) discard;
@@ -128,6 +130,14 @@ void main() {
   float dash = smoothstep(0.0, 0.08, f) * (1.0 - smoothstep(0.5, 0.58, f));
   float tail = smoothstep(0.0, 0.25, vTh) * (1.0 - smoothstep(6.0, 6.28, vTh));
   float a = mix(uSoftA * dash, uSolidA * tail, behind) * cov * uOn;
+  if (uTrail > 0.5) {
+    // tier 3d: a wake that fades behind the satellite, fine dots everywhere else
+    float back = uHead - vTh;
+    float dots = smoothstep(0.62, 0.30, abs(fract(vLen / 7.0) - 0.5) * 2.0);
+    float wake = behind * exp(-back * 4.2) * smoothstep(0.02, 0.16, back);
+    dots *= mix(1.0, exp(-max(back, 0.0) * 3.4), behind); // gone before it reaches the copy
+    a = max(uSolidA * wake, dots * uSoftA * smoothstep(0.10, 0.22, abs(back)) * (1.0 - wake)) * cov;
+  }
   if (a < 0.003) discard;
   gl_FragColor = vec4(mix(uSoft, uSolid, behind), a);
   #include <colorspace_fragment>
@@ -160,31 +170,30 @@ void main() {
   #include <colorspace_fragment>
 }`
 
-/* 3d dark beam: a translucent cone with a fresnel-like soft edge, a hot core fading toward the footprint, four faint travelling rings */
+/* 3d beam: a wide translucent sheet with soft edges that dissolves into the footprint the Earth shader draws. Two slow soft pulses. */
+const PULSE_S = 11 // seconds for a pulse to travel from the satellite to the ground
 const BEAM_FRAG_3D = /* glsl */ `
-uniform vec3 uColor; uniform float uAlpha; uniform float uCore; uniform float uTime; uniform float uHp0; uniform float uHp1;
-uniform float uFill; uniform float uRings;
+uniform vec3 uColor; uniform float uAlpha; uniform float uTime; uniform float uFill; uniform float uRings;
 varying float vT; varying float vV;
 void main() {
   float av = abs(vV);
   float body = sqrt(max(0.0, 1.0 - av * av));
-  float soft = 1.0 - smoothstep(0.80, 1.0, av);
-  float rim = smoothstep(0.62, 0.95, av) * soft;
-  float dens = 0.5 * body + 0.34 * rim;
-  float along = mix(1.0, 0.34, smoothstep(0.0, 1.0, vT));
-  float hot = exp(-av * av * mix(5.0, 16.0, vT)) * pow(1.0 - vT, 2.4) * uCore;
-  float rings = 0.0;
-  for (int k = 0; k < 4; k++) {
-    float s = fract(uTime / 3.4 + float(k) / 4.0);
-    float bulge = 0.022 * body;
-    float f = vT - s - bulge, b = vT - s + bulge;
-    rings += (exp(-f * f / 0.000030) + 0.45 * exp(-b * b / 0.000030)) * sin(3.14159 * s);
+  float soft = 1.0 - smoothstep(0.72, 1.0, av);
+  float rim = smoothstep(0.70, 0.93, av) * (1.0 - smoothstep(0.93, 1.0, av));
+  float dens = (0.55 * body + 0.45 * rim) * soft;
+  float along = mix(1.0, 0.42, smoothstep(0.0, 0.7, vT));
+  float throat = exp(-vT * 9.0) * exp(-av * av * 3.0);
+  float pulses = 0.0;
+  for (int k = 0; k < 2; k++) {
+    float s = fract(uTime / ${PULSE_S.toFixed(1)} + float(k) * 0.5);
+    float b = 0.05 * vT * body, d0 = vT - s - b, d1 = vT - s + b;
+    float w = mix(0.000012, 0.00005, s);
+    pulses += (exp(-d0 * d0 / w) + 0.45 * exp(-d1 * d1 / w) + 0.22 * exp(-(vT - s) * (vT - s) / 0.0035) * step(vT, s + b)) * smoothstep(0.0, 0.12, s);
   }
-  float pool = smoothstep(0.86, 1.0, vT) * (1.0 - av) * (1.0 - av);
-  float a = uFill * 1.5 * along * dens + hot * 0.8 + uRings * 0.55 * rings * body * (0.5 + 0.5 * (1.0 - vT)) + pool * uFill * 1.3;
-  a *= uAlpha * smoothstep(0.0, 0.03, vT) * (1.0 - smoothstep(0.985, 1.0, vT) * 0.5);
-  if (a < 0.003) discard;
-  gl_FragColor = vec4(uColor * (1.0 + 2.2 * hot + 0.5 * pool), clamp(a, 0.0, 1.0));
+  float a = uFill * along * dens + throat * 0.55 + uRings * pulses * soft;
+  a *= uAlpha * smoothstep(0.0, 0.015, vT) * (1.0 - smoothstep(0.80, 1.0, vT));
+  if (a < 0.002) discard;
+  gl_FragColor = vec4(uColor, clamp(a, 0.0, 1.0));
   #include <colorspace_fragment>
 }`
 
@@ -201,8 +210,9 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
   let T = ORBIT_THEMES[themeName]
 
   // ------------------------------------------------------------------ parts
-  const sat = await makeOrbitSat(THREE, { tier, theme: T, disposables })
-  const earth = await makeOrbitEarth(THREE, { tier, theme: T, renderer, disposables })
+  const [sat, earth] = await Promise.all([
+    makeOrbitSat(THREE, { tier, theme: T, disposables }), makeOrbitEarth(THREE, { tier, theme: T, renderer, disposables }),
+  ])
   const satHolder = new THREE.Group()
   satHolder.add(sat.group)
   const earthHolder = new THREE.Group()
@@ -214,17 +224,18 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
   const cineSunDir = new THREE.Vector3(0.9, 0.42, -0.12).normalize()
   const cineLights = new THREE.Group()
   if (persp) {
-    const key = new THREE.DirectionalLight(0xfff1d8, 3.4)
+    const key = new THREE.DirectionalLight(0xffe9cc, 2.1)
     key.position.copy(cineSunDir).multiplyScalar(30)
-    const fill = new THREE.DirectionalLight(0x4f86d6, 0.45)
+    const fill = new THREE.DirectionalLight(0x4f86d6, 0.22)
     fill.position.set(-0.15, -1, 0.55).normalize().multiplyScalar(30)
-    const kick = new THREE.DirectionalLight(0x8fb0e8, 0.22)
+    const kick = new THREE.DirectionalLight(0x8fb0e8, 0.10)
     kick.position.set(-0.6, 0.3, 1).normalize().multiplyScalar(30)
     cineLights.add(key, fill, kick)
-    cineLights.visible = false
+    cineLights.userData = { key, fill, kick }
     scene.add(cineLights)
   }
   let post = null
+  const paperCol = new THREE.Color(ORBIT_THEMES.light.bg)
 
   // ------------------------------------------------------------------ space lift + stars
   const liftU = { uColor: { value: new THREE.Color() }, uCenter: { value: new THREE.Vector2() }, uRadius: { value: 1 }, uH: { value: 1 }, uDpr: { value: 1 } }
@@ -292,7 +303,7 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
   ringGeo.setIndex(new THREE.BufferAttribute(ringIdx, 1))
   const ringU = {
     uView: { value: new THREE.Vector2(1, 1) }, uHalf: { value: 0.75 }, uHead: { value: 0 }, uOn: { value: 1 },
-    uSolid: { value: new THREE.Color() }, uSoft: { value: new THREE.Color() }, uSolidA: { value: 0.95 }, uSoftA: { value: 0.9 },
+    uSolid: { value: new THREE.Color() }, uSoft: { value: new THREE.Color() }, uSolidA: { value: 0.95 }, uSoftA: { value: 0.9 }, uTrail: { value: persp ? 1 : 0 },
   }
   ringU.uC = { value: new THREE.Vector3() }
   ringU.uCam = { value: new THREE.Vector3(0, 0, 100) }
@@ -332,7 +343,7 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
 
   // ------------------------------------------------------------------ DOM labels
   const host = renderer?.domElement?.parentElement
-  const dom = host ? makeOrbitLabels(host) : null
+  const dom = host && !persp ? makeOrbitLabels(host) : null
   if (dom) {
     dom.add('sat', 'SATELLITE', 2, 'l')
     dom.add('s2', 'SENTINEL-2', 2, 'l')
@@ -350,8 +361,9 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
   let C = [0, 0, 0], R = 1
   let plane = null
   let rotBase = 0, rotSign = 1
-  let thMin = 0, thMax = 0
+  let thMin = 0, thMax = 0, satScl = 1
   let trackSgn = 1
+  const spot = { g: [0, 0, 1], t: [1, 0, 0] } // tier 3d: mid-scan ground direction and the direction it drifts in
   const earthRpxRef = { v: 1 }
   const earthView = { rot: 0, sunAz: 0, lensR: 0.12, trackN: new THREE.Vector3(0, 1, 0), trackHead: 0, pxScale: 1, time: 0 }
   const story = { lakeOn: [0, 0, 0], waterT: 0.25, pour: 0, grow: 0, iris: 0, ringScale: 1, ringRot: 0, scanAlpha: 0, pulse: 0 }
@@ -362,7 +374,6 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
   const mBasis = new THREE.Matrix4()
   const arr = (v) => [v.x, v.y, v.z]
   const rotAt = (p) => rotBase + rotSign * 10 * RAD * p
-  const camZAt = (p) => (persp ? -L.PUSH * p : 0)
   const pxPerWorld = (depth) => (persp ? view.h / (2 * depth * cam.tanH) : view.h / 2)
   const proj = (P, camZ = 0) => L.projectPx(cam, P, view.w, view.h, camZ)
 
@@ -447,13 +458,19 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
     themeName = name === 'light' ? 'light' : 'dark'
     T = ORBIT_THEMES[themeName]
     const cine = persp && themeName === 'dark'
-    scene.background = new THREE.Color(cine ? '#04060d' : T.bg)
+    scene.background = persp && !cine ? null : new THREE.Color(cine ? '#03050b' : T.bg)
     liftU.uColor.value.set(cine ? '#2a4a88' : T.space)
     liftU.uPow.value = cine ? 1.6 : 1
-    liftU.uK.value = cine ? 0.4 : 1
+    liftU.uK.value = cine ? 0.26 : 1
     starU.uCine.value = cine ? 1 : 0
-    cineLights.visible = cine
-    if (!cine && post) { post.dispose(); post = null }
+    if (persp) {
+      const { key, fill, kick } = cineLights.userData
+      key.intensity = cine ? 2.1 : 3.0
+      fill.intensity = cine ? 0.22 : 0.7
+      kick.intensity = cine ? 0.10 : 0.9
+      sat.setExposure(cine ? 0.62 : 1.0)
+    }
+    lift.visible = stars.visible = !persp || cine
     starU.uInk.value.set(T.ink); starU.uMuted.value.set(T.inkMuted)
     glintU.uInk.value.set(T.ink); glintU.uMuted.value.set(T.ink)
     const dark = Boolean(T.additive)
@@ -467,8 +484,8 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
     beamU.uFill.value = dark ? 0.2 : 0.09
     beamU.uRings.value = dark ? 0.45 : 0.35
     beamMat.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending
-    beamMat.fragmentShader = cine ? BEAM_FRAG_3D : BEAM_FRAG
-    if (cine) { beamU.uFill.value = 0.11; beamU.uRings.value = 0.36 }
+    beamMat.fragmentShader = persp ? BEAM_FRAG_3D : BEAM_FRAG
+    if (persp) { beamU.uFill.value = cine ? 0.17 : 0.4; beamU.uRings.value = cine ? 0.3 : 0.5; ringU.uSolidA.value = 0.55; ringU.uSoftA.value = cine ? 0.3 : 0.5; ringU.uSoft.value.set(cine ? '#9fb6c9' : T.thread) }
     beamMat.needsUpdate = true
     sat.setTheme(T)
     earth.setTheme(T)
@@ -495,13 +512,24 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
     earthAt(rotAt(0.3))
     const G = arr(vG)
     const s0 = L.toNdc(...lay.sat.s0), s1 = L.toNdc(...lay.sat.s1)
-    plane = L.buildOrbitPlane({ cam, C, R, G, ndcS0: s0, ndcS1: s1, depthHint: persp ? L.DEPTH_SAT : 1.6 * R })
-    {
+    if (persp) {
+      const wide = (a, b) => lerp(a, b, lay.m)
+      lay.sat.span = wide(0.56, 0.27)
+      const x0 = wide(0.3, Math.max(0.575, lay.copyR + 0.02 + lay.sat.span / 2))
+      plane = L.buildOrbitArc({ cam, C, rOrb: 1.72 * R, ndcS0: L.toNdc(x0, wide(0.2, 0.3)), ndcS1: L.toNdc(wide(0.74, 0.83), wide(0.12, 0.17)) })
+    } else plane = L.buildOrbitPlane({ cam, C, R, G, ndcS0: s0, ndcS1: s1, depthHint: persp ? L.DEPTH_SAT : 1.6 * R })
+    if (!persp) {
       // which way the track must run so that the satellite is "before" the region (see update)
       const gd = L.vnorm(L.vsub(G, C))
       const Nn = L.vnorm(L.vsub(plane.N, L.vscale(gd, L.vdot(plane.N, gd))))
       const sd = L.vnorm(L.vsub(plane.at(lerp(plane.th0, plane.th1, L.satPath(0.3))), C))
       trackSgn = Math.atan2(L.vdot(sd, L.vcross(Nn, gd)), L.vdot(sd, gd)) > 0 ? -1 : 1
+    }
+    if (persp) {
+      const g = L.vnorm(L.vsub(G, C))
+      const go = L.vsub(plane.at(plane.th1), plane.at(plane.th0))
+      spot.g = g
+      spot.t = L.vnorm(L.vsub(go, L.vscale(g, L.vdot(go, g))))
     }
     buildRing(plane.th0 - 0.6)
     ringU.uView.value.set(w, h)
@@ -513,11 +541,13 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
       const s = proj(plane.at(th))
       return side === 'min' ? s[0] - half >= lay.px.xMin + margin : s[0] + half <= lay.px.xMax - margin && s[1] <= lay.px.yMax
     }
+    if (persp) { thMin = plane.th0; thMax = plane.th1; satScl = L.satScale(cam, -plane.at(plane.th1 / 2)[2], lay.sat.span, sat.span) } else {
     thMin = plane.th0
     for (let i = 0; i < 400 && !ok(thMin, 'min'); i += 1) thMin += 0.002
     thMax = plane.th1
     for (let i = 0; i < 400 && !ok(thMax, 'max'); i += 1) thMax -= 0.002
     if (thMin > thMax) thMin = thMax = clamp(plane.th0, Math.min(thMin, thMax), Math.max(thMin, thMax))
+    }
 
     liftU.uCenter.value.set(lay.px.earth.cx, lay.px.earth.cy)
     liftU.uRadius.value = persp && themeName === 'dark' ? Math.max(0.9 * h, 1.9 * lay.px.earth.r) : 0.9 * h
@@ -534,15 +564,83 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
     }
   }
 
-  // ------------------------------------------------------------------ update: the storyboard, every driver a plain function of p
+  // ------------------------------------------------------------------ tier 3d: one steady pass. Satellite angle and spot drift are linear in p.
+  const SPOT_R = 0.085 // footprint radius, in Earth radii
+  const SPOT_DRIFT = 4.6 * RAD // the spot moves this far either side of centre while the satellite crosses the frame
+  function updateCruise(ctx) {
+    const reduced = ctx.reduced
+    const p = reduced ? 0.6 : clamp(ctx.p, 0, 1)
+    const time = reduced ? 4 : ctx.time
+    const ptx = reduced ? 0 : ctx.pointer.sx
+    const pty = reduced ? 0 : ctx.pointer.sy
+    const wpwE = L.worldPerWidth(cam, -C[2])
+    const ex = ptx * 0.002 * wpwE, ey = pty * 0.002 * wpwE
+    const Cn = [C[0] + ex, C[1] + ey, C[2]]
+
+    earthView.rot = rotBase + rotSign * (0.6 * RAD * p + time * 0.0003)
+    earthView.sunAz = (themeName === 'dark' ? 5 : 20) * RAD
+    earthView.time = time
+    earthHolder.position.set(...Cn)
+    earthHolder.scale.setScalar(R)
+    earthHolder.updateMatrixWorld(true)
+
+    const th = lerp(thMin, thMax, p)
+    const so = L.worldPerWidth(cam, 8) * 0.006
+    const sp = plane.at(th)
+    const S = [sp[0] + ex + ptx * so, sp[1] + ey + pty * so, sp[2]]
+    satHolder.position.set(...S)
+    satHolder.scale.setScalar(satScl)
+    // nadir to the Earth's centre the whole way: the body turns only as much as the orbit does
+    const [X, Y, Z] = L.satBasis(S, Cn, [-1, 0, 0])
+    satHolder.quaternion.setFromRotationMatrix(mBasis.makeBasis(bx.set(...X), by.set(...Y), bz.set(...Z)))
+    poseArg.camDir = (poseArg.camDir ?? new THREE.Vector3()).set(-S[0], -S[1], -S[2]).normalize()
+    poseArg.yaw = -10 * RAD
+    poseArg.roll = 0
+    poseArg.wing = 14 * RAD
+    poseArg.dishYaw = 25 * RAD
+    poseArg.parallax.x = ptx
+    poseArg.parallax.y = pty
+    sat.setPose(poseArg)
+    sat.setGlint(lerp(-0.1, 1.1, p), themeName === 'dark' ? 0.34 : 0.2)
+    satHolder.updateMatrixWorld(true)
+    sat.aperture.getWorldPosition(vA)
+
+    const a = lerp(-SPOT_DRIFT, SPOT_DRIFT, p)
+    const dir = L.vadd(L.vscale(spot.g, Math.cos(a)), L.vscale(spot.t, Math.sin(a)))
+    const F = L.vadd(Cn, L.vscale(dir, R))
+    earth.setSpot(vG.set(...dir), SPOT_R, 1, (time / PULSE_S * 2) % 1)
+    earth.setView(earthView)
+
+    const A = [vA.x, vA.y, vA.z]
+    const mid = L.vscale(L.vadd(F, A), 0.5)
+    const wdir = L.vnorm(L.vcross(L.vsub(F, A), L.vscale(mid, -1)))
+    const hw0 = 2.2 / pxPerWorld(-vA.z), hw1 = R * SPOT_R
+    const quad = [L.vadd(A, L.vscale(wdir, -hw0)), L.vadd(A, L.vscale(wdir, hw0)), L.vadd(F, L.vscale(wdir, -hw1)), L.vadd(F, L.vscale(wdir, hw1))]
+    quad.forEach((q, i) => beamPos.set(q, i * 3))
+    beamPosAttr.needsUpdate = true
+    beam.visible = true
+    beamU.uAlpha.value = 1
+    beamU.uTime.value = time
+
+    ringBack.position.set(ex, ey, 0)
+    ringFront.position.copy(ringBack.position)
+    ringU.uC.value.set(...Cn)
+    ringU.uCam.value.set(0, 0, 0)
+    ringU.uHead.value = th - (plane.th0 - 0.6)
+    starU.uOff.value.set(ptx * 0.003, pty * 0.003)
+    glintU.uOff.value.copy(starU.uOff.value)
+    Object.assign(dbg, { p, th, spot: proj(F), sat: proj(S), rot: earthView.rot })
+  }
+
+  // ------------------------------------------------------------------ update: the storyboard (25 / mid), every driver a plain function of p
   function update(ctx) {
+    if (persp) return updateCruise(ctx)
     const reduced = ctx.reduced
     const p = reduced ? 1 : clamp(ctx.p, 0, 1)
     const time = reduced ? 6 : ctx.time
     const ptx = reduced ? 0 : ctx.pointer.sx
     const pty = reduced ? 0 : ctx.pointer.sy
-    const camZ = camZAt(p)
-    if (persp) { camera.position.z = camZ; camera.updateMatrixWorld() }
+    const camZ = 0
 
     // ---- parallax (section 3.1): world offsets per layer
     const depthE = persp ? -C[2] + camZ : 1
@@ -691,20 +789,11 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
   }
 
   function render(rend, ctx, target) {
-    if (persp && themeName === 'dark') {
-      if (!ctx?.reduced) {
-        post ??= createCinePost(THREE)
-        const pp = clamp(ctx?.p ?? 0, 0, 1)
-        const roll = (-0.0026 + 0.0052 * pp) + Math.sin(((ctx?.time ?? 0) / 17) * TAU) * 0.0004
-        post.render(rend, scene, camera, target ?? null, { time: ctx?.time ?? 0, roll })
-      } else {
-        // reduced motion: no post stack, but keep the filmic curve for the standard materials
-        const prevTm = rend.toneMapping, prevEx = rend.toneMappingExposure
-        rend.toneMapping = THREE.ACESFilmicToneMapping; rend.toneMappingExposure = 1.1
-        rend.setRenderTarget(target ?? null)
-        rend.render(scene, camera)
-        rend.toneMapping = prevTm; rend.toneMappingExposure = prevEx
-      }
+    if (persp) {
+      post ??= createCinePost(THREE)
+      post.render(rend, scene, camera, target ?? null, themeName === 'dark'
+        ? { time: ctx?.time ?? 0, bloom: 0.34, thr: 1.35, exposure: 1.05, vig: 0.42, grain: 0.035 }
+        : { time: ctx?.time ?? 0, paper: paperCol, exposure: 0.92, vig: 0, grain: 0.015 })
     } else {
       rend.setRenderTarget(target ?? null)
       rend.render(scene, camera)
@@ -735,6 +824,7 @@ export async function createOrbitScene({ THREE, renderer, size, theme, tier = '2
     look: 'full',
     variant: `orbit-${tier}`,
     beats,
+    warm: persp ? (rend) => (post ??= createCinePost(THREE)).warm(rend, scene, camera) : undefined,
     get theme() { return themeName },
     setTheme,
     update,

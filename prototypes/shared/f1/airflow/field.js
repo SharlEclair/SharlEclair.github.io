@@ -111,9 +111,10 @@ const vertexShader = /* glsl */ `
     return smoothstep(edge0, edge0 + d, x);
   }
 
-  void main() {
-    float t = position.x;
-    float side = position.y;
+  float g_splay, g_wake, g_vortex;
+
+  // World position of the point t (0..1) of this line. Sets the g_ values above for the varyings.
+  vec3 flowAt(float t) {
 
     // 1. Flow offset. Lines travel -X (nose-first into the wake).
     //
@@ -280,13 +281,34 @@ const vertexShader = /* glsl */ `
       if (Y < u_groundY) Y = u_groundY;   // the guarantee, not the aesthetic
     }
 
-    vec3 worldPos = vec3(X, Y, Z);
+    g_splay = splay;
+    g_wake = wakeZone;
+    g_vortex = vortexAmount;
+    return vec3(X, Y, Z);
+  }
+
+  void main() {
+    float t = position.x;
+    float side = position.y;
+
+    // Spend the points where the line bends: a sinh stretch packs them around the car (c = its place along
+    // this line, 0..1) and leaves the straight ends sparse. Ends stay at 0 and 1.
+    float offset = mod(-(u_flow + u_flowSeed) * a_speed + a_phase, u_cycleLength) - u_cycleLength * 0.5;
+    float c = clamp((u_carCenter.x - offset) / u_lineLength + 0.5, 0.002, 0.998);
+    const float B = 4.0;
+    float u0 = log((1.0 + (exp(B) - 1.0) * c) / (1.0 + (exp(-B) - 1.0) * c)) / (2.0 * B);
+    t = clamp(c * (1.0 + sinh(B * (t - u0)) / sinh(B * u0)), 0.0, 1.0);
+
+    vec3 ahead = flowAt(t + 0.0015);
+    vec3 worldPos = flowAt(t);
 
     // 8. Screen-space ribbon expansion: constant pixel width at any distance.
     vec3 viewPos = (viewMatrix * vec4(worldPos, 1.0)).xyz;
-    vec3 viewTan = (viewMatrix * vec4(1.0, 0.0, 0.0, 0.0)).xyz;
-    vec2 tan2 = viewTan.xy;
-    if (length(tan2) < 1e-4) tan2 = vec2(1.0, 0.0);
+    // the ribbon widens across the line's real direction on screen, so it keeps its width through a bend
+    vec3 viewAhead = (viewMatrix * vec4(ahead, 1.0)).xyz;
+    vec2 tan2 = viewAhead.xy * viewPos.z - viewPos.xy * viewAhead.z;
+    tan2 *= sign(viewPos.z * viewAhead.z) * sign(viewAhead.z);
+    if (length(tan2) < 1e-6) tan2 = vec2(1.0, 0.0);
     tan2 = normalize(tan2);
     vec2 perp = vec2(-tan2.y, tan2.x);
 
@@ -300,8 +322,8 @@ const vertexShader = /* glsl */ `
     v_var = mix(1.0, 0.4 + 0.9 * fract(a_lineSeed * 7.13), u_alphaVar);
     viewPos.xy += perp * side * u_thickness * widthScale * worldPerPixel * 0.5;
 
-    v_influence = splay;
-    v_wake = wakeZone * vortexAmount;
+    v_influence = g_splay;
+    v_wake = g_wake * g_vortex;
     v_band = a_band;
     v_violet = a_violet;
     v_depth = dist;

@@ -25,7 +25,7 @@ export const LOOK = {
   bloomThreshold: 0.86,
   // Barely there: the page blends this stage into its own background, so the corners must not darken.
   vignette: 0.12,
-  aberration: 0.0016,
+  aberration: 0.0005,
   grain: 0.035,
   exposure: 1.05,
   background: '#150E17',

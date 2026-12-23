@@ -1,41 +1,34 @@
 /**
- * Harvest orbit-3d: the photographic Earth (dark theme only). Loaded lazily by orbit-earth.js.
+ * Harvest orbit-3d: the photographic Earth, both themes (dark: dawn over the Pacific coast; light: daylight dissolving into paper).
  *
- *   createPhotoEarth(THREE, { renderer, U, PRE, END, VERT, group, sphereGeo, shellMesh, own })
- *     -> { update(dark), dispose }
+ *   await createPhotoEarth(THREE, { renderer, U, PRE, END, VERT, group, own }) -> { setTheme(dark) }
  *
- * Textures (public/textures/earth): day colour, night lights, and one packed map
- * (R = height, G = land mask / roughness, B = clouds). While they load, or if loading fails, the procedural
- * Earth stays on screen; once ready a photo sphere fades in over it, with a separate cloud sphere above it
- * and a thin Rayleigh atmosphere shell replacing the stripe shell.
- * Fetches per fragment: surface 6 (+4 inside the lens only), clouds 2.
+ * Textures (public/textures/earth): day colour, night lights, and one packed map (R = height, G = land mask / roughness, B = clouds).
+ * Rejects if one fails to load, so the page keeps its poster. A cloud sphere floats above the surface and a thin shell draws the
+ * atmosphere outside the limb. All detail noise comes from one small tiling texture.
  */
 
 const FRAG_COMMON = /* glsl */`
-uniform sampler2D tDay, tNight, tBC;
-uniform float uFade;
+uniform sampler2D tDay, tNight, tBC, tNoise;
 uniform vec3 uSunCol;
 varying vec3 vNW;
 varying vec3 vPW;
 vec2 gUx, gUy;
 vec4 tx(sampler2D t, vec2 uv){ return textureGrad(t, uv, gUx, gUy); }
-float hash13(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
-float vnoise(vec3 x){
-  vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash13(i), hash13(i + vec3(1,0,0)), f.x), mix(hash13(i + vec3(0,1,0)), hash13(i + vec3(1,1,0)), f.x), f.y),
-             mix(mix(hash13(i + vec3(0,0,1)), hash13(i + vec3(1,0,1)), f.x), mix(hash13(i + vec3(0,1,1)), hash13(i + vec3(1,1,1)), f.x), f.y), f.z);
-}
-float fbm(vec3 p){ float a = 0.5, s = 0.0; for (int i = 0; i < 3; i++){ s += a * vnoise(p); p = p * 2.03 + 17.1; a *= 0.5; } return s / 0.875; }
+// tiling noise (R, G independent, already fractal); the gradients scale with the frequency
+vec2 nz(vec2 uv, float k){ vec2 f = vec2(k, k * 0.5); return textureGrad(tNoise, uv * f, gUx * f, gUy * f).rg; }
 // cloud density at a local-space direction (drift along longitude)
 float cloudDens(vec3 nlp){
   vec2 uv = eqUv(nlp);
-  uv.x += uTime * 0.00045;
+  uv.x += uTime * 0.00006;
   float b = tx(tBC, uv).b;
-  float w = fbm(nlp * 64.0 + vec3(0.0, uTime * 0.004, 0.0));
-  return smoothstep(0.3, 0.92, b + (w - 0.5) * 0.5);
+  float w = nz(uv, 26.0).r * 0.62 + nz(uv + 0.37, 71.0).g * 0.38;
+  return smoothstep(0.26, 0.95, b + (w - 0.5) * 0.62 * smoothstep(0.02, 0.3, b));
 }
+// the same field without the fine breakup: one fetch, enough for shadows and night-side dimming
+float cloudSoft(vec3 nlp){ vec2 uv = eqUv(nlp); uv.x += uTime * 0.00006; return smoothstep(0.26, 0.95, tx(tBC, uv).b); }
 // sun colour after the atmosphere: red at grazing angles
-vec3 sunTint(float nL){ return mix(vec3(1.0, 0.34, 0.1), uSunCol, smoothstep(-0.02, 0.5, nL)); }
+vec3 sunTint(float nL){ return mix(vec3(1.0, 0.46, 0.2), uSunCol, smoothstep(-0.03, 0.26, nL)); }
 void setGrads(vec3 nl){
   vec2 uv = eqUv(nl);
   gUx = dFdx(uv); gUy = dFdy(uv);
@@ -61,24 +54,25 @@ void main(){
   float land = smoothstep(0.3, 0.7, bc.g);
   // relief: forward differences of the height channel plus a fine procedural layer
   float cl = max(sqrt(max(1.0 - nl.y * nl.y, 0.0)), 0.12);
-  float hx = tx(tBC, uv + vec2(1.5 / 4096.0, 0.0)).r - bc.r;
-  float hy = tx(tBC, uv + vec2(0.0, 1.5 / 2048.0)).r - bc.r;
-  vec2 gr = vec2(hx / (0.0023 * cl), hy / 0.0023);
-  float dn = fbm(nl * 150.0);
-  vec2 fine = vec2(vnoise(nl * 240.0 + 3.1), vnoise(nl * 240.0 + 9.7)) - 0.5;
-  gr += fine * 0.9 * (0.35 + bc.r);
-  vec3 nb = normalize(nl - 0.011 * (gr.x * east + gr.y * north) * land);
+  float hx = tx(tBC, uv + vec2(3.0 / 4096.0, 0.0)).r - bc.r;
+  float hy = tx(tBC, uv + vec2(0.0, 3.0 / 2048.0)).r - bc.r;
+  vec2 gr = clamp(vec2(hx / (0.0046 * cl), hy / 0.0046), -6.0, 6.0);
+  vec2 fine = nz(uv, 90.0);
+  float dn = fine.r;
+  gr += (fine - 0.5) * 1.5 * (0.3 + bc.r);
+  vec3 nb = normalize(nl - 0.0085 * (gr.x * east + gr.y * north) * land);
   float nbL = dot(nb, ll);
   float d = pow(clamp((nbL + 0.07) / 1.07, 0.0, 1.0), 0.92);
   vec3 stint = sunTint(nL);
 
   // albedo with a subtle high frequency breakup on land
   vec3 alb = tx(tDay, uv).rgb;
-  alb = mix(vec3(dot(alb, vec3(0.3, 0.55, 0.15))), alb, 0.8);
+  alb = mix(vec3(dot(alb, vec3(0.3, 0.55, 0.15))), alb, 0.72) * vec3(0.94, 0.98, 1.06);
+  alb = alb * alb * 1.1 + alb * 0.45;
   alb *= mix(1.0, 0.8 + 0.4 * dn, land * 0.7);
   // cloud shadow: the cloud above the point toward the sun
   vec3 sh = ll - nl * nL;
-  float cs = cloudDens(normalize(nl + sh * 0.007 / max(nL, 0.12)));
+  float cs = cloudSoft(normalize(nl + sh * 0.007 / max(nL, 0.12)));
   float dayAmt = smoothstep(-0.1, 0.15, nL);
   vec3 base = alb * (1.0 - 0.7 * cs * dayAmt);
   vec3 col = base * stint * d * 1.9;
@@ -96,17 +90,14 @@ void main(){
   col += uSunCol * min(D * 0.07, 3.0) * (0.3 + 3.0 * F) * NLg * ocean * (1.0 - cs * 0.9);
   col += vec3(0.1, 0.26, 0.7) * F * 0.9 * smoothstep(-0.05, 0.4, nL) * ocean;
 
-  // dark side: faint skylight and warm city lights, kept out of the lens
+  // dark side: faint skylight and warm city lights
   col += base * vec3(0.35, 0.5, 1.0) * 0.02 * (1.0 - dayAmt) * (0.4 + 0.6 * ndv);
-  vec2 lq, dxq, dyq; float vis;
-  lensCoords(n, lq, dxq, dyq, vis);
-  float lm = vis > 0.5 ? smoothstep(1.0, 2.4, length(lq)) : 1.0;
-  float cd = cloudDens(nl);
+  float cd = cloudSoft(nl);
   vec3 lights = tx(tNight, uv).rgb;
-  col += lights * vec3(1.0, 0.6, 0.28) * 2.4 * (1.0 - smoothstep(-0.14, 0.03, nL)) * (1.0 - cd * 0.75) * lm;
+  col += lights * vec3(1.0, 0.6, 0.28) * 2.4 * (1.0 - smoothstep(-0.14, 0.03, nL)) * (1.0 - cd * 0.75);
 
   // twilight band
-  col += vec3(0.5, 0.2, 0.28) * 0.07 * exp(-pow(nL / 0.09, 2.0)) * (0.35 + 0.65 * land) * (1.0 - cd * 0.5);
+  col += vec3(0.5, 0.2, 0.28) * 0.07 * exp(-pow(nL / 0.09, 2.0)) * (0.08 + 0.92 * land) * (1.0 - cd * 0.5);
 
   // aerial perspective and horizon glow
   float fr = 1.0 - ndv;
@@ -117,9 +108,14 @@ void main(){
   col = mix(col, hazeCol * (0.05 + 0.75 * sunSide), aer * 0.62);
   col += hazeCol * pow(fr, 6.0) * (0.05 + 1.4 * sunSide) * 0.9;
 
-  col = mix(col, cThread, trackMask(n));
-  col = applyLens(col, n);
-  gl_FragColor = vec4(col, uFade);
+  col = applySpot(col, n);
+  if (uDark < 0.5) {
+    // daylight print: lifted shadows, haze that runs into the paper at the limb
+    col = mix(col, base * 1.25, 0.35);
+    col = mix(col, cBg * 1.05, clamp(0.10 + 1.15 * pow(fr, 1.7), 0.0, 1.0));
+    col = applySpot(col, n);
+  }
+  gl_FragColor = vec4(col, 1.0);
 ` + END + `}`
 
 const CLOUD = (PRE, END) => PRE + FRAG_COMMON + /* glsl */`
@@ -136,7 +132,7 @@ void main(){
   if (dens < 0.004) discard;
   // self shadow: denser cloud on the sun side darkens this texel
   vec3 sh = ll - nl * nL;
-  float ds = cloudDens(normalize(nl + sh * 0.0035));
+  float ds = cloudSoft(normalize(nl + sh * 0.0035));
   float shade = clamp(ds - dens * 0.55, 0.0, 1.0);
   float d = pow(clamp((nL + 0.1) / 1.1, 0.0, 1.0), 0.85);
   vec3 col = sunTint(nL) * d * 2.0 * (1.0 - 0.55 * shade) * vec3(0.97, 0.98, 1.0);
@@ -146,12 +142,13 @@ void main(){
   col += vec3(0.5, 0.65, 1.0) * pow(fr, 3.0) * 0.5 * sunSide;      // limb brightening
   float alpha = dens * 0.8 * (1.0 + 0.5 * pow(fr, 2.0));
   alpha *= mix(0.55, 1.0, sunSide);
-  // keep the lens and the ground track clear
-  vec2 lq, dxq, dyq; float vis;
-  lensCoords(n, lq, dxq, dyq, vis);
-  float hole = vis > 0.5 ? (1.0 - smoothstep(1.05, 1.6, length(lq))) * smoothstep(0.0, 0.3, uIris) : 0.0;
-  alpha *= (1.0 - hole) * (1.0 - clamp(trackMask(n) * 1.5, 0.0, 1.0));
-  gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0) * uFade);
+  col = applySpot(col, n);
+  if (uDark < 0.5) {
+    col = mix(vec3(0.80, 0.83, 0.86), vec3(1.25), clamp(d * (1.0 - shade), 0.0, 1.0));
+    col = applySpot(mix(col, cBg * 1.05, clamp(1.15 * pow(fr, 1.7), 0.0, 1.0)), n);
+    alpha = dens * 0.85;
+  }
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 1.0));
 ` + END + `}`
 
 const SHELL_VERT = /* glsl */`
@@ -164,7 +161,7 @@ void main(){
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`
 const SHELL = /* glsl */`
-uniform float uOrtho, uShell, uFade;
+uniform float uOrtho, uShell, uDark;
 uniform vec3 uSun;
 varying vec3 vNW;
 varying vec3 vPW;
@@ -182,86 +179,66 @@ void main(){
   float ter = exp(-pow((sd - 0.02) / 0.3, 2.0));
   vec3 c = mix(vec3(0.1, 0.32, 1.0), vec3(1.0, 0.5, 0.2), ter * 0.7);
   c = mix(c, vec3(0.65, 0.82, 1.0), pow(1.0 - h, 9.0) * 0.45);
-  gl_FragColor = vec4(c * I * (0.04 + sunSide) * 1.5 * uFade, 1.0);
+  gl_FragColor = uDark > 0.5 ? vec4(c * I * (0.04 + sunSide) * 1.35, 1.0) : vec4(vec3(0.62, 0.78, 0.95), I * 0.55);
 ` + '  #include <tonemapping_fragment>\n  #include <colorspace_fragment>\n}'
 
-export function createPhotoEarth(THREE, { renderer, U, PRE, END, VERT, group, sphereGeo, cloudGeo, sphereMesh, shellMesh, own }) {
-  const base = (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.BASE_URL) || '/'
-  const dir = base + 'textures/earth/'
-  const aniso = renderer?.capabilities?.getMaxAnisotropy?.() ?? 8
-  let dead = false, started = false, ready = false, fadeT0 = -1
-  const tex = []
-  const loader = new THREE.TextureLoader()
-  const load = (file, srgb) => new Promise((res, rej) => {
-    loader.load(dir + file, (t) => {
-      if (dead) { t.dispose(); return rej(new Error('disposed')) }
-      t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
-      t.anisotropy = aniso
-      t.generateMipmaps = true
-      t.minFilter = THREE.LinearMipmapLinearFilter
-      t.magFilter = THREE.LinearFilter
-      t.wrapS = THREE.RepeatWrapping
-      t.wrapT = THREE.ClampToEdgeWrapping
-      t.needsUpdate = true
-      tex.push(t)
-      res(t)
-    }, undefined, rej)
-  })
-
-  const PU = {
-    ...U,
-    tDay: { value: null }, tNight: { value: null }, tBC: { value: null },
-    uFade: { value: 0 }, uSunCol: { value: new THREE.Color('#fff1d8') },
-  }
-  let photoMesh = null, cloudMesh = null, photoShell = null, origShell = shellMesh ? shellMesh.material : null
-
-  const build = ([day, night, bc]) => {
-    PU.tDay.value = day; PU.tNight.value = night; PU.tBC.value = bc
-    const mk = (fs, vs, extra) => own(new THREE.ShaderMaterial({ uniforms: PU, vertexShader: vs, fragmentShader: fs, ...extra }))
-    photoMesh = new THREE.Mesh(sphereGeo, mk(EARTH(PRE, END), VERT, { transparent: true }))
-    photoMesh.frustumCulled = false
-    photoMesh.renderOrder = 1
-    photoMesh.onBeforeRender = sphereMesh.onBeforeRender
-    group.add(photoMesh)
-    cloudMesh = new THREE.Mesh(cloudGeo, mk(CLOUD(PRE, END), VERT, { transparent: true, depthWrite: false }))
-    cloudMesh.frustumCulled = false
-    cloudMesh.renderOrder = 11
-    group.add(cloudMesh)
-    photoShell = mk(SHELL, SHELL_VERT, { side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })
-    ready = true
-  }
-
-  const start = () => {
-    if (started) return
-    started = true
-    Promise.all([load('earth_day_4096.jpg', true), load('earth_night_4096.jpg', true), load('earth_bump_roughness_clouds_4096.jpg', false)])
-      .then((t) => { if (!dead) { build(t) } })
-      .catch((e) => {  })
-  }
-
-  const update = (dark) => {
-    if (dark) start()
-    const on = ready && dark
-    if (on && fadeT0 < 0) fadeT0 = performance.now()
-    const f = on ? Math.min(1, (performance.now() - fadeT0) / 900) : 0
-    PU.uFade.value = f
-    if (ready) {
-      photoMesh.visible = on
-      cloudMesh.visible = on
-      photoMesh.material.transparent = f < 1
-      sphereMesh.visible = !(on && f >= 1)
-      if (shellMesh) shellMesh.material = on ? photoShell : origShell
+/** 256 px tiling fractal value noise, two independent channels. Replaces per-fragment procedural noise (about 40% of the frame on an integrated GPU). */
+function noiseTexture(THREE) {
+  const S = 256, data = new Uint8Array(S * S * 4)
+  for (let ch = 0; ch < 2; ch += 1) {
+    const acc = new Float32Array(S * S)
+    let amp = 0.5
+    for (const cells of [8, 16, 32, 64, 128]) {
+      const g = Float32Array.from({ length: cells * cells }, (_, i) => { const h = Math.sin((i + 1) * 12.9898 + (ch * 7 + cells) * 78.233) * 43758.5453; return h - Math.floor(h) })
+      for (let y = 0; y < S; y += 1) {
+        const fy = (y / S) * cells, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty), r0 = y0 * cells, r1 = ((y0 + 1) % cells) * cells
+        for (let x = 0; x < S; x += 1) {
+          const fx = (x / S) * cells, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx), x1 = (x0 + 1) % cells
+          const a = g[r0 + x0] + (g[r0 + x1] - g[r0 + x0]) * sx, b = g[r1 + x0] + (g[r1 + x1] - g[r1 + x0]) * sx
+          acc[y * S + x] += amp * (a + (b - a) * sy)
+        }
+      }
+      amp *= 0.6
     }
-    if (!on) fadeT0 = -1
+    let lo = Infinity, hi = -Infinity
+    for (const v of acc) { if (v < lo) lo = v; if (v > hi) hi = v }
+    for (let i = 0; i < acc.length; i += 1) data[i * 4 + ch] = ((acc[i] - lo) / (hi - lo)) * 255
   }
+  const t = new THREE.DataTexture(data, S, S)
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.minFilter = THREE.LinearMipmapLinearFilter
+  t.magFilter = THREE.LinearFilter
+  t.generateMipmaps = true
+  t.needsUpdate = true
+  return t
+}
 
-  const dispose = () => {
-    dead = true
-    for (const t of tex) t.dispose()
-    tex.length = 0
-    photoMesh?.removeFromParent(); cloudMesh?.removeFromParent()
-    if (shellMesh && origShell) shellMesh.material = origShell
+export async function createPhotoEarth(THREE, { renderer, U, PRE, END, VERT, group, own }) {
+  const loader = new THREE.TextureLoader()
+  const load = async (file, srgb) => {
+    const t = own(await loader.loadAsync('/textures/earth/' + file))
+    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace
+    t.anisotropy = Math.min(4, renderer?.capabilities?.getMaxAnisotropy?.() ?? 8)
+    t.wrapS = THREE.RepeatWrapping
+    return t
   }
+  const [day, night, bc] = await Promise.all([
+    load('earth_day_4096.jpg', true), load('earth_night_4096.jpg', true), load('earth_bump_roughness_clouds_4096.jpg', false),
+  ])
+  const PU = {
+    ...U, tDay: { value: day }, tNight: { value: night }, tBC: { value: bc }, tNoise: { value: own(noiseTexture(THREE)) },
+    uSunCol: { value: new THREE.Color('#fff1d8') },
+  }
+  const mesh = (geo, fragmentShader, vertexShader, order, extra) => {
+    const m = new THREE.Mesh(own(geo), own(new THREE.ShaderMaterial({ uniforms: PU, vertexShader, fragmentShader, ...extra })))
+    m.frustumCulled = false
+    m.renderOrder = order
+    group.add(m)
+    return m
+  }
+  mesh(new THREE.SphereGeometry(1, 128, 96), EARTH(PRE, END), VERT, 1)
+  mesh(new THREE.SphereGeometry(1.006, 128, 96), CLOUD(PRE, END), VERT, 11, { transparent: true, depthWrite: false })
+  const shell = mesh(new THREE.SphereGeometry(U.uShell.value, 96, 64), SHELL, SHELL_VERT, 12, { side: THREE.BackSide, transparent: true, depthWrite: false })
 
-  return { update, dispose }
+  return { setTheme(dark) { shell.material.blending = dark ? THREE.AdditiveBlending : THREE.NormalBlending } }
 }

@@ -241,6 +241,22 @@ vec3 applyLens(vec3 col, vec3 n){
 }
 `
 
+/* tier 3d: the light the scan beam throws on the ground. d = distance from its centre in spot radii; uSpotPh = 0..1 since the last pulse landed */
+const SPOT = /* glsl */`
+uniform vec3 uSpot;
+uniform float uSpotR, uSpotA, uSpotPh;
+vec3 applySpot(vec3 col, vec3 n){
+  float d = length(n - uSpot) / uSpotR;
+  if (d > 2.2 || uSpotA < 0.002) return col;
+  float core = exp(-d * d * 1.7);
+  float edge = exp(-pow((d - 1.0) / 0.035, 2.0)) * 0.5;
+  float rd = 0.15 + 1.75 * uSpotPh;
+  float rip = exp(-pow((d - rd) / 0.07, 2.0)) * pow(1.0 - uSpotPh, 1.6) * smoothstep(0.0, 0.08, uSpotPh);
+  if (uDark > 0.5) return col * (1.0 + 2.2 * core * uSpotA) + cThread * (0.16 * core + 0.12 * edge + 0.22 * rip) * uSpotA;
+  return mix(col, cThread, clamp(0.34 * core + 0.6 * edge + 0.55 * rip, 0.0, 1.0) * uSpotA);
+}
+`
+
 const END = /* glsl */`
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -358,109 +374,8 @@ void main(){
   gl_FragColor = vec4(col, 1.0);
 ` + END + `}`
 
-/* tier 3d: the night pass / engraving */
-const EARTH3D_FRAG = PRE + /* glsl */`
-varying vec3 vNW;
-varying vec3 vPW;
-float hatchCov(float phase, float gp, float duty){ return stripeCov(phase, gp, clamp(duty, 0.0, 0.92)); }
-void main(){
-  vec3 n = normalize(vNW);
-  gDx = dFdx(n); gDy = dFdy(n);
-  vec3 V = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(cameraPosition - vPW);
-  float ndv = max(dot(n, V), 0.0);
-  float gN = length(vec2(dFdx(ndv), dFdy(ndv))) + 1e-6;
-  float limbPx = ndv / (2.0 * gN);
-  vec3 nl = uToLocal * n;
-  vec2 uv = eqUv(nl);
-  vec4 em = textureLod(tEarth, uv, 0.0);
-  float land = clamp(em.r, 0.0, 1.0);
-  float nL = dot(n, uSun);
-  float day = smoothstep(-0.08, 0.18, nL);
-  vec3 col;
-  float cloud = 0.0;
-  if (uDark > 0.5){
-    // relief shading (fake bump): two extra taps of G, light direction taken in local east / north
-    vec3 east = normalize(vec3(nl.z, 0.0, -nl.x) + vec3(1e-4, 0.0, 0.0));
-    vec3 north = cross(nl, east);
-    vec3 ll = uToLocal * uSun;
-    float gx = textureLod(tEarth, uv + vec2(0.0016, 0.0), 0.0).g - em.g;
-    float gy = textureLod(tEarth, uv + vec2(0.0, 0.0032), 0.0).g - em.g;
-    float shade = clamp(1.0 - 70.0 * (gx * dot(ll, east) + gy * dot(ll, north)), 0.55, 1.6);
-    vec3 oc = mix(cOcean, cOceanDeep, smoothstep(0.4, 0.0, ndv));
-    vec3 ld = mix(cLand, cLandHi, em.g * 0.9) * mix(1.0, shade, land);
-    vec3 base = mix(oc, ld, land);
-    // clouds + their shadow
-    cloud = smoothstep(0.30, 0.85, textureLod(tEarth, uv + vec2(uTime * 0.002, 0.0), 0.0).b);
-    float cs = smoothstep(0.30, 0.85, textureLod(tEarth, uv - vec2(dot(ll, east), dot(ll, north)) * 0.004, 0.0).b);
-    base *= 1.0 - 0.25 * cs * land;
-    vec3 dayCol = base * (0.5 + 3.4 * max(nL, 0.0));
-    vec3 nightCol = base * 0.45;
-    col = mix(nightCol, dayCol, day);
-    // twilight band
-    col += vec3(0.035, 0.02, 0.045) * exp(-pow(nL / 0.10, 2.0)) * (0.5 + 0.5 * land);
-    // ocean glint
-    vec3 H = normalize(uSun + V);
-    col += cSun * pow(max(dot(n, H), 0.0), 60.0) * 0.35 * day * (1.0 - land) * (1.0 - cloud * 0.8);
-    // cloud deck
-    vec3 cc = vec3(0.22, 0.25, 0.32) * (0.25 + 1.4 * max(nL, 0.0));
-    col = mix(col, cc, cloud * mix(0.07, 0.26, day));
-    // city lights on the night side
-    col += cCity * em.a * (1.0 - day) * 1.5 * (1.0 - cloud * 0.7);
-    // inner atmosphere
-    float fres = pow(1.0 - ndv, 4.0);
-    col += mix(cAtmoIn, cAtmoMid, 0.35) * fres * 0.7 * (0.3 + 0.7 * smoothstep(-0.3, 0.4, nL));
-  } else {
-    // engraving: hatch along latitude, a second hatch at 60 deg on land, paper for ocean
-    float tone = 0.06 + (1.0 - day) * 0.5 + land * (0.2 + 0.12 * em.g) + 0.4 * pow(1.0 - ndv, 3.0);
-    float k = uRpx / (5.0 * uPx);
-    float y1 = dot(n, uAxisW);
-    float ph1 = asin(clamp(y1, -0.999, 0.999)) * k;
-    float g1 = k * gradDot(uAxisW) / sqrt(max(1.0 - y1 * y1, 0.02));
-    float y2 = dot(n, uAxis2W);
-    float ph2 = asin(clamp(y2, -0.999, 0.999)) * k;
-    float g2 = k * gradDot(uAxis2W) / sqrt(max(1.0 - y2 * y2, 0.02));
-    float h1 = hatchCov(ph1, g1, min(tone, 1.0) * 0.62);
-    float h2 = hatchCov(ph2, g2, land * (0.08 + 0.4 * (1.0 - day)) * 0.9);
-    vec3 paper = mix(cBg, cLand, land * 0.45);
-    col = mix(paper, cInk, max(h1, h2) * 0.78);
-  }
-  // limb rim: red line (light) / thin bright inner edge (dark)
-  if (uDark < 0.5) col = mix(col, cAtmoIn, clamp(1.2 * uPx - limbPx + 0.5, 0.0, 1.0));
-  col = mix(col, cThread, trackMask(n));
-  col = applyLens(col, n);
-  gl_FragColor = vec4(col, 1.0);
-` + END + `}`
-
-const SHELL_VERT = /* glsl */`
-varying vec3 vNW;
-varying vec3 vPW;
-void main(){
-  vNW = mat3(modelMatrix) * normal;
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vPW = wp.xyz;
-  gl_Position = projectionMatrix * viewMatrix * wp;
-}`
-const SHELL_FRAG = /* glsl */`
-uniform float uOrtho;
-uniform vec3 cAtmoIn, cAtmoMid, cAtmoOut, uSun;
-uniform float uShell;
-varying vec3 vNW;
-varying vec3 vPW;
-void main(){
-  vec3 n = normalize(vNW);
-  vec3 V = uOrtho > 0.5 ? vec3(0.0, 0.0, 1.0) : normalize(cameraPosition - vPW);
-  float nd = abs(dot(n, V));
-  float rho = uShell * sqrt(max(1.0 - nd * nd, 0.0));
-  float h = clamp((rho - 1.0) / (uShell - 1.0), 0.0, 1.0);
-  if (rho < 0.999) discard;
-  float I = pow(1.0 - h, 2.4);
-  vec3 c = mix(mix(cAtmoIn, cAtmoMid, smoothstep(0.0, 0.5, h)), cAtmoOut, smoothstep(0.4, 1.0, h));
-  float lit = 0.35 + 0.65 * smoothstep(-0.3, 0.4, dot(normalize(vec3(n.xy, 0.0) + n * 0.3), uSun));
-  gl_FragColor = vec4(c * I * lit * 0.9, 1.0);
-` + END + `}`
-
 /* ------------------------------------------------------------------ factory */
-export function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposables } = {}) {
+export async function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposables } = {}) {
   const T = tier === '3d' ? '3d' : tier === 'mid' ? 'mid' : '25'
   const owned = []
   const own = (o) => {
@@ -470,8 +385,10 @@ export function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposable
     return o
   }
 
-  const earthMaps = own(bakeEarthMaps(THREE, renderer, { w: 1024, h: 512 }))
-  const region = own(bakeRegionMap(THREE))
+  // the drawn tiers bake their maps; 3d is photographic (orbit-earth-photo.js) and needs neither
+  const blank = T === '3d' ? own(new THREE.DataTexture(new Uint8Array(4), 1, 1)) : null
+  const earthMaps = blank ? { tex: blank } : own(bakeEarthMaps(THREE, renderer, { w: 1024, h: 512 }))
+  const region = blank ? { tex: blank, distMax: 100 } : own(bakeRegionMap(THREE))
   const distMax = region.distMax
   earthMaps.tex.wrapS = THREE.RepeatWrapping
   region.tex.wrapS = region.tex.wrapT = THREE.ClampToEdgeWrapping
@@ -487,7 +404,8 @@ export function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposable
     uSun: { value: V3(1, 0, 0) }, uKey: { value: V3(-0.5, 0.7, 0.5).normalize() },
     uLensR: { value: 0.125 }, uIris: { value: 0 }, uRingScale: { value: 1 }, uRingRot: { value: 0 }, uScan: { value: 0 },
     uPulse: { value: 0 }, uWaterT: { value: 0.25 }, uFront: { value: 0 }, uGrow: { value: 0 }, uDistMax: { value: distMax },
-    uTrackOn: { value: 0 }, uShell: { value: 1.022 },
+    uSpot: { value: V3(0, 0, 1) }, uSpotR: { value: 0.1 }, uSpotA: { value: 0 }, uSpotPh: { value: 0 },
+    uTrackOn: { value: 0 }, uShell: { value: 1.026 },
     tEarth: { value: earthMaps.tex }, tRegion: { value: region.tex },
   }
   for (const k of Object.values(HEX)) U[k] = { value: new THREE.Color() }
@@ -512,7 +430,7 @@ export function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposable
   const tmpV2 = new THREE.Vector2(), tmpA = V3(), tmpB = V3(), tmpC = V3()
 
   const mk = (vs, fs, extra = {}) => new THREE.ShaderMaterial({ uniforms: U, vertexShader: vs, fragmentShader: fs, ...extra })
-  let diskMesh = null, lensMesh = null, sphereMesh = null, shellMesh = null, photo = null
+  let diskMesh = null, lensMesh = null, sphereMesh = null, photo = null
   const LENS_HALF = 2.6
 
   if (T === '25') {
@@ -529,28 +447,14 @@ export function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposable
     lensMesh.renderOrder = 11
     lensMesh.frustumCulled = false
     group.add(lensMesh)
+  } else if (T === '3d') {
+    photo = await createPhotoEarth(THREE, { renderer, U, PRE: PRE + SPOT, END, VERT: SPHERE_VERT, group, own })
   } else {
-    const seg = T === '3d' ? [128, 96] : [96, 64]
-    const g = own(new THREE.SphereGeometry(1, seg[0], seg[1]))
-    const m = own(mk(SPHERE_VERT, T === '3d' ? EARTH3D_FRAG : MID_FRAG))
-    sphereMesh = new THREE.Mesh(g, m)
+    const g = own(new THREE.SphereGeometry(1, 96, 64))
+    sphereMesh = new THREE.Mesh(g, own(mk(SPHERE_VERT, MID_FRAG)))
     sphereMesh.frustumCulled = false
     sphereMesh.onBeforeRender = refreshPx
     group.add(sphereMesh)
-    if (T === '3d') {
-      const sg = own(new THREE.SphereGeometry(U.uShell.value, 96, 64))
-      const sm = own(mk(SHELL_VERT, SHELL_FRAG, {
-        side: THREE.BackSide, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      }))
-      shellMesh = new THREE.Mesh(sg, sm)
-      shellMesh.renderOrder = 12
-      shellMesh.frustumCulled = false
-      group.add(shellMesh)
-      photo = createPhotoEarth(THREE, {
-        renderer, U, PRE, END, VERT: SPHERE_VERT, group, sphereGeo: g, sphereMesh, shellMesh, own,
-        cloudGeo: own(new THREE.SphereGeometry(1.006, 128, 96)),
-      })
-    }
   }
 
   /* ---- orientation: world = spin(rot about A) * tilt; A = the tilted pole (23 deg right, 10 deg toward the viewer) */
@@ -573,15 +477,13 @@ export function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposable
       else if (key === 'city') U[uni].value.setRGB(0, 0, 0)
     }
     U.uLeveeA.value = th.leveeA ?? (th.additive ? 0.35 : 0.55)
-    if (shellMesh) shellMesh.visible = !!th.additive
-    photo?.update(U.uDark.value > 0.5)
+    photo?.setTheme(U.uDark.value > 0.5)
   }
 
   const setView = (v = {}) => {
     const { rot = 0, sunAz = 0, lensR = 0.125, trackN, trackHead = 0, trackHeadDir, pxScale, time = 0 } = v
     if (pxScale > 0) { U.uPx.value = pxScale; pxScaleSet = true }
     U.uTime.value = time
-    photo?.update(U.uDark.value > 0.5)
     qSpin.setFromAxisAngle(axisA, rot)
     qWorld.copy(qSpin).multiply(qTilt)
     qInv.copy(qWorld).invert()
@@ -637,6 +539,14 @@ export function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposable
     if (s.pulse != null) U.uPulse.value = s.pulse
   }
 
+  /** tier 3d: where the beam lands. dir = unit vector from the Earth centre, r = radius in Earth radii. */
+  const setSpot = (dir, r, alpha, phase) => {
+    U.uSpot.value.copy(dir)
+    U.uSpotR.value = r
+    U.uSpotA.value = alpha
+    U.uSpotPh.value = phase
+  }
+
   const regionWorld = (out) => {
     group.updateWorldMatrix(true, false)
     return out.copy(rDir).applyMatrix4(group.matrixWorld)
@@ -668,11 +578,10 @@ export function makeOrbitEarth(THREE, { tier = '25', theme, renderer, disposable
   setView({})
 
   const dispose = () => {
-    photo?.dispose()
     group.removeFromParent()
     for (const o of owned) { try { o.dispose?.() } catch (e) { /* already gone */ } }
     owned.length = 0
   }
 
-  return { group, setTheme, setView, setStory, regionWorld, regionScreenRadius, solveRot, dispose, distMax }
+  return { group, setTheme, setView, setStory, setSpot, regionWorld, regionScreenRadius, solveRot, dispose, distMax }
 }

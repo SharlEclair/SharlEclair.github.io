@@ -199,6 +199,26 @@ export function buildOrbitPlane({ cam, C, R, G, ndcS0, ndcS1, depthHint, tilt = 
   return { N, e1, e2, C, R, rOrb, th0, th1, at, rho, depth: depthHint }
 }
 
+/**
+ * Tier 3d: the orbit circle (centre C, radius rOrb) through two screen anchors. Two points at the same distance from C fix the plane, so
+ * the satellite enters and leaves the frame exactly where the layout says.
+ */
+export function buildOrbitArc({ cam, C, rOrb, ndcS0, ndcS1 }) {
+  const near = (nd) => {
+    const { O, D } = rayThrough(cam, nd[0], nd[1])
+    const oc = vsub(O, C)
+    const b = vdot(oc, D)
+    const t = -b - Math.sqrt(Math.max(0, b * b - vdot(oc, oc) + rOrb * rOrb))
+    return vadd(O, vscale(D, t))
+  }
+  const e1 = vnorm(vsub(near(ndcS0), C))
+  const d1 = vnorm(vsub(near(ndcS1), C))
+  const N = vnorm(vcross(e1, d1))
+  const e2 = vcross(N, e1)
+  const at = (th) => vadd(C, vadd(vscale(e1, rOrb * Math.cos(th)), vscale(e2, rOrb * Math.sin(th))))
+  return { N, e1, e2, C, rOrb, th0: 0, th1: Math.acos(clamp(vdot(e1, d1), -1, 1)), at }
+}
+
 /** Satellite angle along the orbit for story progress p. */
 export const satPath = (p) => smooth(0, 1, p) * 0.85 + p * 0.15
 
