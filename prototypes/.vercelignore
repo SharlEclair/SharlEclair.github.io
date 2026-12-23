@@ -1,0 +1,9 @@
+.logs
+.shots*
+dist
+node_modules
+.claude
+.playwright-mcp
+.mcp.json
+.cache
+*.log

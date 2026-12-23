@@ -28,7 +28,17 @@ function coil(i, a0, turns) {
     const y = t < 0.3 ? top + (rim - top) * (t / 0.3) : t < 0.8 ? rim + (foot - rim) * ((t - 0.3) / 0.5) : foot + (end - foot) * ((t - 0.8) / 0.2)
     out.push({ t, p: [r * Math.cos(a), y, r * Math.sin(a)], side: [Math.cos(a), 0, Math.sin(a)] })
   }
-  for (let n = 0; n < 700; n += 1) { let last = out[0].p[1]; for (let k = 1; k < 600; k += 1) { const v = out[k].p[1]; out[k].p[1] = 0.25 * last + 0.5 * v + 0.25 * out[k + 1].p[1]; last = v } }
+  // round the corners of y(t): three running means, the ends held by odd reflection
+  let y = Float64Array.from(out, (q) => q.p[1])
+  const n = 600, w = 18, v = (k) => (k < 0 ? 2 * y[0] - y[-k] : k > n ? 2 * y[n] - y[2 * n - k] : y[k])
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = new Float64Array(n + 1)
+    let sum = 0
+    for (let k = -w; k <= w; k += 1) sum += v(k)
+    for (let k = 0; k <= n; k += 1) { next[k] = sum / (2 * w + 1); sum += v(k + w + 1) - v(k - w) }
+    y = next
+  }
+  out.forEach((q, k) => { q.p[1] = y[k] })
   return out
 }
 function loop() {

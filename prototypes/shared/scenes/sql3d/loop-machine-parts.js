@@ -3,7 +3,7 @@
  * about that centre; or direction x, z, 2 = brushed along it), so all static metal of a deck is one mesh with one material.
  * Deck parts are in deck space: origin on the bead axis at the deck's top face, x right, y up, z toward the viewer.
  */
-import { mergeGeometries, toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { TH, R, DECK_Z, HOLE, BEAD, WIRE, LEGS, DIAG, FIX, Y, COIL, wires } from './loop-machine-path.js'
 
 export const BODY = 0, CUT = 1, BRASS = 2, STEEL = 3, DARK = 4, STONE = 5, LEAF = 6
@@ -56,12 +56,35 @@ export function makeParts(THREE) {
     g.setAttribute('aG', new THREE.BufferAttribute(aG, 3))
     return g
   }
-  const disc = (r) => { const s = new THREE.Shape(); s.absarc(0, 0, r, 0, TAU, false); return s }
+  /** Smooth normals across edges flatter than `angle`, on a non indexed geometry (three's own version hashes strings, this one numbers). */
+  function crease(g, angle) {
+    const p = g.attributes.position.array, c = p.length / 3, face = new Float32Array(p.length), out = new Float32Array(p.length), next = new Int32Array(c), at = new Int32Array(c), head = new Map(), min = Math.cos(angle)
+    for (let i = 0; i < p.length; i += 9) {
+      const ax = p[i + 3] - p[i], ay = p[i + 4] - p[i + 1], az = p[i + 5] - p[i + 2], bx = p[i + 6] - p[i], by = p[i + 7] - p[i + 1], bz = p[i + 8] - p[i + 2]
+      const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z) || 1
+      for (let j = i; j < i + 9; j += 3) { face[j] = x / l; face[j + 1] = y / l; face[j + 2] = z / l }
+    }
+    for (let v = 0; v < c; v += 1) {
+      const k = Math.round(p[v * 3] * 1e4) + 65536 + (Math.round(p[v * 3 + 1] * 1e4) + 65536) * 131072 + (Math.round(p[v * 3 + 2] * 1e4) + 65536) * 17179869184
+      const h = head.get(k)
+      at[v] = h ?? v
+      if (h === undefined) { head.set(k, v); next[v] = -1 } else { next[v] = next[h]; next[h] = v }
+    }
+    for (let v = 0; v < c; v += 1) {
+      const a = v * 3
+      let x = 0, y = 0, z = 0
+      for (let w = at[v]; w >= 0; w = next[w]) { const b = w * 3; if (face[a] * face[b] + face[a + 1] * face[b + 1] + face[a + 2] * face[b + 2] > min) { x += face[b]; y += face[b + 1]; z += face[b + 2] } }
+      const l = Math.hypot(x, y, z) || 1
+      out[a] = x / l; out[a + 1] = y / l; out[a + 2] = z / l
+    }
+    g.setAttribute('normal', new THREE.BufferAttribute(out, 3))
+    return g
+  }
   const hole = (r, x = 0, z = 0) => { const h = new THREE.Path(); h.absarc(x, -z, r, 0, TAU, true); return h }
   /** Shape drawn as (x, -z), standing between y0 and y1 with a chamfer. */
-  const plate = (shape, y0, y1, ch, seg = 32, angle = 0.4) => toCreasedNormals(new THREE.ExtrudeGeometry(shape, { depth: y1 - y0 - 2 * ch, bevelThickness: ch, bevelSize: ch, bevelOffset: -ch, bevelSegments: 1, curveSegments: seg })
+  const plate = (shape, y0, y1, ch, seg = 32, angle = 0.4) => crease(new THREE.ExtrudeGeometry(shape, { depth: y1 - y0 - 2 * ch, bevelThickness: ch, bevelSize: ch, bevelOffset: -ch, bevelSegments: 1, curveSegments: seg })
     .translate(0, 0, ch).rotateX(-Math.PI / 2).translate(0, y0, 0), angle)
-  const lathe = (pts, seg = 32, angle = 0.4) => toCreasedNormals(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).toNonIndexed(), angle)
+  const lathe = (pts, seg = 32, angle = 0.4) => crease(new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg).toNonIndexed(), angle)
   /** Ring with a chamfered rectangular section. */
   const band = (r0, r1, y0, y1, c = 0.012, seg = 48) => lathe([[r0 + c, y0], [r1 - c, y0], [r1, y0 + c], [r1, y1 - c], [r1 - c, y1], [r0 + c, y1], [r0, y1 - c], [r0, y0 + c], [r0 + c, y0]], seg)
   const rod = (a, b, r, seg = 10) => {
@@ -212,19 +235,19 @@ export function makeParts(THREE) {
   const needle = () => tag(new THREE.BoxGeometry(0.2, 0.008, 0.014).translate(0.07, 0.058, 0), CUT)
 
   // ---------------------------------------------------------------- rails
-  function rail(leg, k0, k1, m, r = WIRE, every = 16) {
-    const a = [], b = [], out = []
+  function* rail(leg, k0, k1, m, r = WIRE, every = 16) {
+    const a = [], b = []
     for (let k = k0; k <= k1; k += 1) { const [p, q] = wires(leg.s[k]); a.push(p); b.push(q) }
-    out.push(tag(tube(a, r), m), tag(tube(b, r), m))
+    yield tag(tube(a, r), m)
+    yield tag(tube(b, r), m)
     const T = new THREE.Vector3(), S = new THREE.Vector3(), B = new THREE.Vector3()
     for (let k = k0 + 5; k <= k1 - 4; k += every) { // cradle ties under the bead
       const q = leg.s[k], [p1, p2] = wires(q), o = BEAD + 0.025
       B.crossVectors(T.set(...q.t), S.set(...q.side)).normalize()
       if (-B.y - 0.35 * B.z < 0) B.negate()
       const at = (s, d) => [0, 1, 2].map((j) => q.p[j] + S.getComponent(j) * s + B.getComponent(j) * d)
-      out.push(tag(tube([p1, at(0.11, o), at(-0.11, o), p2], 0.0095, 5), m))
+      yield tag(tube([p1, at(0.11, o), at(-0.11, o), p2], 0.0095, 5), m)
     }
-    return out
   }
   const kAt = (leg, f) => leg.s.findIndex(f)
   function* coils() {
@@ -244,7 +267,7 @@ export function makeParts(THREE) {
   function* detour() {
     yield* rail(D, gateEnd + 1, D.s.findLastIndex((q) => q.p[0] > 0.25), BRASS, WIRE * 1.12, 26)
   }
-  const gate = () => mergeGeometries(rail(D, kAt(D, (q) => q.p[0] > 0.2), gateEnd, BRASS, WIRE * 1.12, 12))
+  const gate = () => mergeGeometries([...rail(D, kAt(D, (q) => q.p[0] > 0.2), gateEnd, BRASS, WIRE * 1.12, 12)])
 
   // ---------------------------------------------------------------- the stand beside the stack
   const frame = (k) => { // y along the rail, x across the wires

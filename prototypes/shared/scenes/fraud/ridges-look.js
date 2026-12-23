@@ -151,8 +151,8 @@ export function makeLook(THREE, relief, grain) {
   })
   const spark = new THREE.ShaderMaterial({
     uniforms: { ...shared }, transparent: true, depthWrite: false,
-    vertexShader: /* glsl */ `precision highp float; attribute vec4 aCol; varying vec4 vC; uniform float uPx; ${RELIEF.replace(/uniform vec4 uQuiet[\s\S]*$/, '')}
-      void main() { vC = aCol; vec2 q = vec2(position.x, -position.z); vec4 mv = viewMatrix * vec4(position.x, height(q, 0.0) + swell(q) + position.y, position.z, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(0.42 / (-mv.z * uPx), 8.0, 90.0); }`,
+    vertexShader: /* glsl */ `precision highp float; attribute vec4 aCol; varying vec4 vC; uniform float uPx, uDark; ${RELIEF.replace(/uniform vec4 uQuiet[\s\S]*$/, '')}
+      void main() { vC = aCol; vec2 q = vec2(position.x, -position.z); vec4 mv = viewMatrix * vec4(position.x, height(q, 0.0) + swell(q) + position.y, position.z, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(mix(0.56, 0.42, uDark) / (-mv.z * uPx), mix(11.0, 8.0, uDark), 90.0); }`,
     fragmentShader: /* glsl */ `precision highp float; varying vec4 vC; uniform float uDark; ${RELIEF}
       void main() {
         float d = length(gl_PointCoord - 0.5) * 2.0; if (d > 1.0 || vC.a < 0.003) discard;

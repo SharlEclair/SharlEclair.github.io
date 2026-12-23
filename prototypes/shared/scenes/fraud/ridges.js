@@ -24,14 +24,14 @@ const pause = () => new Promise((r) => setTimeout(r))
 const L2 = Math.log2
 const WIDE = [
   [0.0, -10.6, -3.0, -8, 13, L2(5.4), 0.68, 0.60],
-  [0.26, -3.4, -0.6, -12, 22, L2(10.5), 0.66, 0.52],
+  [0.26, -0.6, 1.0, -11, 25, L2(12.5), 0.69, 0.50],
   [0.5, 7.9, -5.6, -18, 33, L2(14), 0.70, 0.54],
   [0.66, 7.7, -5.0, -17, 40, L2(16.5), 0.70, 0.52],
   [1.0, 0, -0.4, -6, 51, L2(57), 0.70, 0.455],
 ]
 const TALL = [
   [0.0, -10.6, -3.0, -8, 14, L2(9), 0.5, 0.38],
-  [0.26, -4.2, -2.4, -13, 22, L2(15), 0.5, 0.35],
+  [0.26, -0.6, 1.0, -11, 27, L2(20), 0.5, 0.33],
   [0.5, 7.9, -5.6, -18, 35, L2(24), 0.5, 0.31],
   [0.66, 7.7, -5.0, -17, 42, L2(27), 0.5, 0.30],
   [1.0, 0, -0.4, -6, 58, L2(100), 0.5, 0.29],
@@ -275,4 +275,18 @@ export async function createScene({ THREE, renderer, size, theme }) {
   update({ p: 0.6, time: 0, pointer: { sx: 0, sy: 0 } })
   await warm(renderer)
   await pause()
-  // firs
+  // first draw of everything into a tiny target: uploads and the output passes, a few tiles at a time
+  const probe = new THREE.WebGLRenderTarget(8, 8), drawn = scene.children.filter((o) => o.visible)
+  for (const o of drawn) o.visible = false
+  for (let i = 0; i < drawn.length; i += 8) {
+    for (const o of drawn.slice(i, i + 8)) o.visible = true
+    post.render(renderer, scene, camera, probe, {})
+    renderer.setRenderTarget(null)
+    for (const o of drawn) o.visible = false
+    await pause()
+  }
+  for (const o of drawn) o.visible = true
+  probe.dispose()
+
+  return { scene, camera, animated: true, update, resize, render, setTheme, warm, dispose() { for (const o of own) o.dispose() } }
+}

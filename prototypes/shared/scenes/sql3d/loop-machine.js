@@ -55,7 +55,7 @@ function track(keys, p, out) {
 const OFF = [8, -4, 5, -7].map((v) => v * RAD) // the decks sit a little out of line until the answer lands
 const PASS = [[0.03, 0.12], [0.14, 0.22], [0.26, 0.33], [0.78, 0.9]] // when each deck's train turns
 const LEAVES = 9, KEY = [1.1, 1.04, 0.95]
-const WARM = [1.0, 0.6, 0.26], EMBER = [1.0, 0.075, 0.016], GREEN = [0.05, 0.85, 0.27]
+const WARM = [1.0, 0.6, 0.26], EMBER = [1.0, 0.075, 0.016], GREEN = [0.05, 0.85, 0.27], PALE = [1, 0.8, 0.55]
 
 export async function createScene({ THREE, renderer, size, theme }) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20, 1, 2, 90), own = []
@@ -154,26 +154,28 @@ export async function createScene({ THREE, renderer, size, theme }) {
 
     // decks, and the posts that lean until they line up
     const settle = ease(0.72, 0.92, p)
-    decks.forEach((d, i) => {
+    for (let i = 0; i < 4; i += 1) {
+      const d = decks[i]
       d.rotation.y = OFF[i] * (1 - settle)
       d.updateMatrixWorld()
       u.uDeck.value[i].set(DECK_Z * Math.sin(d.rotation.y), Y[i], DECK_Z * Math.cos(d.rotation.y), 0)
-    })
-    for (let i = 0; i < 3; i += 1) POSTS.forEach(([x, z], k) => {
-      spot(A, i + 1, x, 0, z)
-      spot(B, i, x, -TH, z).sub(A)
+    }
+    for (let i = 0; i < 3; i += 1) for (let k = 0; k < POSTS.length; k += 1) {
+      const at0 = POSTS[k]
+      spot(A, i + 1, at0[0], 0, at0[1])
+      spot(B, i, at0[0], -TH, at0[1]).sub(A)
       const l = B.length()
       posts.setMatrixAt(i * POSTS.length + k, M.compose(A, Q.setFromUnitVectors(UP, B.divideScalar(l)), S.set(1, l, 1)))
-    })
+    }
     posts.instanceMatrix.needsUpdate = true
 
     // gear trains
     for (const t of trains) {
-      t.list.forEach(([d, x, z, , turn, phase], k) => {
-        const [a, b] = PASS[d], again = d === 1 ? ease(0.6, 0.68, p) : d === 2 ? ease(0.64, 0.72, p) : 0
-        M.makeRotationY(phase + turn * (ease(a, b, p) + again)).setPosition(x, 0, z)
+      for (let k = 0; k < t.list.length; k += 1) {
+        const g = t.list[k], d = g[0], again = d === 1 ? ease(0.6, 0.68, p) : d === 2 ? ease(0.64, 0.72, p) : 0
+        M.makeRotationY(g[5] + g[4] * (ease(PASS[d][0], PASS[d][1], p) + again)).setPosition(g[1], 0, g[2])
         t.inst.setMatrixAt(k, N.multiplyMatrices(decks[d].matrixWorld, M))
-      })
+      }
       t.inst.instanceMatrix.needsUpdate = true
     }
 
@@ -219,13 +221,13 @@ export async function createScene({ THREE, renderer, size, theme }) {
       jaws.setMatrixAt(s, M)
     }
     jaws.instanceMatrix.needsUpdate = true
-    mix3(seat.material.uniforms.uColor.value, WARM, [1, 0.8, 0.55], 0.6, 0.03 + 3 * smooth(0.82, 0.96, p) * breathe)
+    mix3(seat.material.uniforms.uColor.value, WARM, PALE, 0.6, 0.03 + 3 * smooth(0.82, 0.96, p) * breathe)
 
     // focus: light falls away from the bead, and opens to the whole instrument at the end
     const wideOpen = smooth(0.78, 0.97, p)
     u.uFocus.value.set(bead.position.x * 0.6, bead.position.y, bead.position.z, (dark ? 0.86 : 0) * (1 - wideOpen))
     floor.material.uniforms.uAmp.value = 0.35 + 0.65 * wideOpen
-    if (dark) u.uKeyC.value.setRGB(...KEY).multiplyScalar(1 + 0.7 * wideOpen)
+    if (dark) u.uKeyC.value.setRGB(KEY[0], KEY[1], KEY[2]).multiplyScalar(1 + 0.7 * wideOpen)
     scene.environmentIntensity = dark ? 1 + 0.35 * wideOpen : 1
 
     aim(p, ctx.reduced ? 0 : ctx.pointer.sx, ctx.reduced ? 0 : ctx.pointer.sy)

@@ -121,7 +121,7 @@ void main() {
   // the inner bands must stay lighter than the top or the block reads as a tray
   // through the front edge the light has bounced many times between top and bottom: follow it straight to the far side
   vec3 far = exp(-uSig * ts), beyond = sky(wall > 0.5 ? d : d2, turn + mix(0.35, 0.1, uPaper) * wall);
-  vec3 back = mix((beyond * a2 + uBody * 1.5 + uRim * 0.09 * (0.5 + 0.5 * up)) * in2, beyond * far + uBody * (1.25 + 1.0 * up * up) * (1.0 - far), wall);
+  vec3 back = mix((beyond * a2 + uBody * 1.5 + uRim * 0.09 * (0.5 + 0.5 * up)) * in2, beyond * far + uBody * (mix(1.25, 0.7, uPaper) + up * up) * (1.0 - far), wall);
   vec3 col = back + uBody * (1.0 - a1) * out1 + mix(glow + line + arris, vec3(0.0), uPaper);
   float alpha = 1.0 - out1 * dot(a1, vec3(0.3333));
   if (uPaper > 0.5) { // on paper: the engraving is ink, and light has to be laid over it, added light alone would vanish
