@@ -141,7 +141,8 @@ html:not(.js) .sep { height: 3rem; border-block: 1px dashed var(--line); }
 @media (max-width: 760px) {
   .proj .stage { --fade: linear-gradient(transparent, #000 16%, #000 97%, transparent); }
   .proj-copy { top: auto; bottom: 1.2rem; transform: none; width: auto; right: var(--pad); }
-  .proj-scrim { background: linear-gradient(0deg, rgba(var(--stage-rgb), .9) 0, rgba(var(--stage-rgb), .62) 38%, rgba(var(--stage-rgb), .2) 62%, transparent 85%); }
+  .proj-scrim { background: linear-gradient(0deg, rgba(var(--stage-rgb), .55), rgba(var(--stage-rgb), .2) 60%, transparent 85%); }
+  .proj-copy::before { content: ''; position: absolute; z-index: -1; inset: -3.5rem calc(-1 * var(--pad)) -1.2rem; background: linear-gradient(0deg, rgba(var(--stage-rgb), .8), rgba(var(--stage-rgb), .72) calc(100% - 6.5rem), rgba(var(--stage-rgb), .5) calc(100% - 3.4rem), transparent); pointer-events: none; }
   .proj-copy p { font-size: .9rem; margin-top: .7rem; }
   .proj-copy .stack { display: none; }
   .proj-copy .caption { margin-top: .7rem; font-size: .75rem; }
@@ -152,6 +153,7 @@ html:not(.js) .sep { height: 3rem; border-block: 1px dashed var(--line); }
 @media (max-height: 600px) and (orientation: landscape) {
   .proj .stage { --fade: linear-gradient(transparent, #000 14%, #000 97%, transparent); }
   .proj-copy { top: calc(50% + 1.95rem); bottom: auto; transform: translateY(-50%); right: auto; width: clamp(27.5rem, 52vw, 35rem); } /* centred below the header */
+  .proj-scrim { background: linear-gradient(90deg, rgba(var(--stage-rgb), .85), rgba(var(--stage-rgb), .8) 48%, rgba(var(--stage-rgb), .55) 57%, transparent 73%); }
   .proj-copy .kicker { margin-bottom: .45rem; }
   .proj-copy h3 { font-size: calc(clamp(1.65rem, 7.5vh, 2.6rem) * var(--serif-k)); }
   .proj-copy p { margin-top: .45rem; font-size: .875rem; line-height: 1.45; }

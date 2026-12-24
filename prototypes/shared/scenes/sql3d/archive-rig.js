@@ -41,7 +41,7 @@ export function createRig(THREE, KEYS) {
       track(KEYS, p, cam)
       const wide = smooth(0.75, 1.45, aspect)
       const [, tx, ty, tz, az, el, H0, ax0, ay0, roll] = cam
-      const H = H0 * lerp(1.7, 1, wide), ax = lerp(0.5, ax0, wide), ay = lerp(0.31, ay0, wide)
+      const H = H0 * lerp(1.7, 1, wide), ax = lerp(0.5, ax0, wide), ay = lerp(0.41 - 0.1 * smooth(0.24, 0.42, p), ay0, wide) + (cssH < 600 ? 31 / cssH * wide : 0) // low screens: centred below the header
       const a = (az + sx * 1.4) * RAD, e = (el - sy) * RAD, dist = H / (2 * TAN)
       dir.set(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e))
       T.set(tx, ty, tz)

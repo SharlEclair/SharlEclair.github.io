@@ -240,8 +240,9 @@ export async function createScene({ THREE, renderer, size, theme, onLabel = null
     if (onLabel) labels(p)
   }
   function labels(p) {
-    const z = Math.min(head(p), ZB), side = smooth(0.16, 0.25, p), name = (i, x, y, z, show) => onLabel(i, ...rig.place(x, y, z), show)
-    name(0, X(z) + lerp(1.25, 0, side), YR + lerp(0.1, 0.45, side), z, bump(p, 0.02, 0.05, 0.27, 0.32))
+    const z = Math.min(head(p), ZB), off = 1 - smooth(0.16, 0.25, p), name = (i, x, y, z, show) => onLabel(i, ...rig.place(x, y, z), show)
+    const [x, y] = rig.place(X(z), YR + 0.45 - 0.35 * off, z), [far] = rig.place(X(z) + 1.25, YR + 0.1, z)
+    onLabel(0, x + Math.max(far - x, 104) * off, y, bump(p, 0.02, 0.05, 0.27, 0.32)) // beside the ribbon's tip, then above it
     name(1, B[0], B[1] + 0.36, B[2], bump(p, 0.36, 0.40, 0.48, 0.52))
     name(2, B[0], B[1] + 0.36, B[2], bump(p, 0.53, 0.57, 0.66, 0.70))
     name(3, AT[0], AT[1] + 1.38, AT[2], smooth(0.88, 0.94, p))

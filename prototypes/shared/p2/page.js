@@ -120,7 +120,9 @@ function mountProjects() {
   const tr = $('[data-viz="transit"]')
   if (tr) {
     tr.dataset.poster = '/posters/transit-route.jpg'
-    track(lazyTransit(tr, { runway: tr.closest('.runway'), theme: currentTheme(), poster: themed('/posters/transit-route.jpg'), posterAlt: 'A search spreading over a city street map, a glowing route in red and violet.' }))
+    const copy = $('.proj-copy', tr.closest('.proj'))
+    const floor = () => copy.getBoundingClientRect().top - tr.getBoundingClientRect().top - 12
+    track(lazyTransit(tr, { runway: tr.closest('.runway'), theme: currentTheme(), floor, poster: themed('/posters/transit-route.jpg'), posterAlt: 'A search spreading over a city street map, a glowing route in red and violet.' }))
   }
   const sql = $('[data-viz="sql"]')
   if (sql && !SQL_GL[sqlVariant()]) {

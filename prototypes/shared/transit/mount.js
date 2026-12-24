@@ -89,6 +89,7 @@ function makeHud(stage) {
  * @param {boolean|string} [options.rmit=true] show the small start label
  * @param {'default'|'glow'|'iso'} [options.roads] street look (dark theme only); defaults to `?roads=` in the URL
  * @param {'auto'|'desktop'|'phone'} [options.layout='auto']
+ * @param {() => number} [options.floor] phone layout: stage pixel the map must end above, e.g. the top of the text
  * @param {number} [options.maxPixelRatio=1.5]
  */
 export async function mountTransit(stage, options = {}) {
@@ -100,6 +101,7 @@ export async function mountTransit(stage, options = {}) {
     rmit = true,
     layout = 'auto',
     roads = null,
+    floor = null,
     maxPixelRatio = 1.5
   } = options
   const roadsLook = resolveRoads(roads)
@@ -134,7 +136,8 @@ export async function mountTransit(stage, options = {}) {
       labels,
       theme: resolveTheme(theme),
       roads: roadsLook,
-      layout
+      layout,
+      floor
     })
   } catch (error) {
     window.__APP_ERROR = String(error && error.message ? error.message : error)
