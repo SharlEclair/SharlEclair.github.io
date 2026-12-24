@@ -14,3 +14,9 @@ dist/
 .claude/
 .playwright-mcp/
 .mcp.json
+
+# Private notes, kept on this computer only
+/about me/
+/PRODUCT.md
+/prototypes/VARIANT-BRIEF.md
+/prototypes/variants/*/NOTES.md
