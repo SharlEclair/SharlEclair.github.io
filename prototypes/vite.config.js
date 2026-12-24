@@ -42,7 +42,20 @@ function htmlInputs() {
   return inputs
 }
 
+// Trial fonts (../fonts-trial, git-ignored) for ?serif=canela and friends. Dev server only:
+// their licences don't allow publishing them, so a build must never include them.
+const trialDir = fileURLToPath(new URL('../fonts-trial', import.meta.url)).replaceAll('\\', '/')
+const trialFonts = existsSync(`${trialDir}/fonts.css`) && {
+  name: 'trial-fonts',
+  apply: 'serve',
+  config: () => ({ server: { fs: { allow: [root, trialDir] } } }),
+  transformIndexHtml: () => [
+    { tag: 'link', attrs: { rel: 'stylesheet', href: `/@fs/${trialDir}/fonts.css` }, injectTo: 'head' },
+  ],
+}
+
 export default defineConfig({
+  plugins: [trialFonts],
   root,
   appType: 'mpa',
   server: { host: '127.0.0.1' },
