@@ -81,8 +81,8 @@ export function makeLook(THREE, relief, grain) {
           if (r < 9.5) {
             vec3 l = d / r; float sh = 1.0;
             vec2 stp = vec2(l.x, -l.z); float rise = l.y, reach = min(r * 0.92, 2.0);
-            for (int i = 1; i <= 6; i++) { float t = reach * (float(i) - 0.35) / 6.0; sh = min(sh, 0.5 + 5.0 * (m.x + 0.012 + (rise - dot(sw, stp)) * t - height(p + stp * t, 0.0)) / (0.12 + t * 0.55)); }
-            sh = smoothstep(0.0, 1.0, clamp(sh, 0.0, 1.0));
+            if (r < 7.0 && dot(N, l) > 0.0) for (int i = 1; i <= 4; i++) { float t = reach * (float(i) - 0.35) / 4.0; sh = min(sh, 0.5 + 5.0 * (m.x + 0.012 + (rise - dot(sw, stp)) * t - height(p + stp * t, 0.0)) / (0.12 + t * 0.55)); }
+            sh = mix(smoothstep(0.0, 1.0, clamp(sh, 0.0, 1.0)), 0.7, smoothstep(5.5, 7.0, r)); // far out the light is too faint for its shadows to show
             float nd = max(dot(N, l), 0.0);
             hero = uHeroC * uHero.w * nd * sh / (0.35 + r * r) * smoothstep(9.5, 5.0, r);
             vec2 w = -d.xz * vec2(1.0, -1.0); float along = dot(w, uRay.xy), across = w.x * uRay.y - w.y * uRay.x;

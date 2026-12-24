@@ -197,6 +197,7 @@ void main() {
     float lv = own < 0.5 ? uLevel.x : own < 1.5 ? uLevel.y : own < 2.5 ? uLevel.z : uLevel.w;
     vec3 tint = own == 2.0 ? mix(uLampC * 0.05, uEmberC, uEmber) : uLampC * 0.05;
     emit += tint * lv * cut * (uLight < 0.5 ? 0.24 : own == 2.0 ? 0.9 : 0.0) * carve;
+    if (uLight < 0.5) emit += vec3(0.15, 0.172, 0.2) * (1.0 - 0.7 * min(lv, 1.0)) * cut * carve; // unlit levels stay readable
   }
   col += emit;
   if (uLight > 0.5 && p.y < -16.9) { // feet of towers and stairs dissolve into the ground mist (and into the shadow lying there)

@@ -80,7 +80,8 @@ async function groundTiles(THREE) {
     for (const st of [1, 2, 4]) {
       const idx = new Uint32Array(((N / st + 1) ** 2) * 6), ci = (i) => Math.min(i, nx - 1), cj = (j) => Math.min(j, ny - 1)
       k = 0
-      for (let j = j0; j < Math.min(j0 + N + st, ny - 1); j += st) for (let i = i0; i < Math.min(i0 + N + st, nx - 1); i += st) {
+      const iN = Math.min(i0 + N + st, nx - 1), W = 12 * st // narrow columns, so the GPU reuses the vertices of the row before
+      for (let c0 = i0; c0 < iN; c0 += W) for (let j = j0; j < Math.min(j0 + N + st, ny - 1); j += st) for (let i = c0; i < Math.min(c0 + W, iN); i += st) {
         if ((xs[i] / 25.6) ** 2 + (ys[j] / 32.1) ** 2 > 1) continue
         const i2 = ci(i + st), j2 = cj(j + st) * nx, a = j * nx + i, b = j * nx + i2, c = j2 + i, d = j2 + i2
         idx[k] = a; idx[k + 1] = b; idx[k + 2] = c; idx[k + 3] = b; idx[k + 4] = d; idx[k + 5] = c; k += 6
@@ -194,7 +195,7 @@ export async function createScene({ THREE, renderer, size, theme }) {
     U.uFar.value.set(dist + lerp(0, 50, far), dist + lerp(20, 130, far))
     for (const o of tiles) { // coarser tiles once a ridge is only a few pixels wide
       const b = o.userData.lods[0].boundingSphere, px = 1 / (Math.max(1, camera.position.distanceTo(b.center) - b.radius * 0.7) * S.uPx.value)
-      o.geometry = o.userData.lods[px > 60 ? 0 : px > 30 ? 1 : 2]
+      o.geometry = o.userData.lods[px > 68 ? 0 : px > 30 ? 1 : 2]
     }
   }
 

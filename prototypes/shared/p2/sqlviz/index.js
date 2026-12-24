@@ -24,7 +24,7 @@ import { stableVh } from '/shared/ui/viewport.js'
 export const SQL_VARIANTS = ['squiggle', 'ten', 'loop', 'barrel', 'proof', 'ribbon', 'tumbler', 'switchyard', 'tumbler-3d', 'switchyard-3d', 'loop-glass', 'loop-machine', 'loop-monolith']
 /** Full-bleed WebGL variants: mounted through lazyScene in page.js, not through mountSqlViz. */
 export const SQL_GL = { ribbon: 1, 'tumbler-3d': 1, 'switchyard-3d': 1, 'loop-glass': 1, 'loop-machine': 1, 'loop-monolith': 1 }
-export const DEFAULT_SQL = 'tumbler-3d'
+export const DEFAULT_SQL = 'loop-monolith'
 
 export function sqlVariant() {
   const asked = new URLSearchParams(location.search).get('sql')
