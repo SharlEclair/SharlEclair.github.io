@@ -15,8 +15,10 @@ dist/
 .playwright-mcp/
 .mcp.json
 
-# Private notes, kept on this computer only
+# Private notes and reference images, kept on this computer only
 /about me/
+/moodboard/
+/mock-ups/
 /PRODUCT.md
 /prototypes/VARIANT-BRIEF.md
 /prototypes/variants/*/NOTES.md
