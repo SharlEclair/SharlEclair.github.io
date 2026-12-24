@@ -1,12 +1,13 @@
 /* Opt-in font swaps for the handheld pages (the BOOT script in each page sets the attributes from the URL):
- *   ?mono=plex          IBM Plex Mono instead of JetBrains Mono (loaded from Google Fonts by the BOOT script)
+ *   (none)              Geist Pixel, Geist and Geist Mono (Google Fonts, set in shared/p2/page.css and tools/gen-p2.mjs)
+ *   ?mono=plex          IBM Plex Mono instead of Geist Mono (loaded from Google Fonts by the BOOT script)
  *   ?serif=...          the display face (name, section headings):
- *       newsreader  the default: light, calm         imbue      tall and narrow, film-title contrast
+ *       newsreader  light, calm                      imbue      tall and narrow, film-title contrast
  *       playfair    sharp, wide, fashion-magazine    instrument the original Instrument Serif
  *       gambarino   heavier, warm (Fontshare)        melodrama  thin and theatrical (Fontshare)
  *       nineties    Perfectly Nineties (files in /fonts, free for personal use only)
  *   ?font=plex-nineties both at once (?font=plex or ?font=nineties for one)
- * The Perfectly Nineties files are only fetched when it is on. */
+ * Each option's files are only fetched when it is on. */
 @font-face { font-family: 'Perfectly Nineties'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/perfectly-nineties-regular.otf') format('opentype'); }
 @font-face { font-family: 'Perfectly Nineties'; font-weight: 400; font-style: italic; font-display: swap; src: url('/fonts/perfectly-nineties-regularitalic.otf') format('opentype'); }
 @font-face { font-family: 'Perfectly Nineties'; font-weight: 600; font-style: normal; font-display: swap; src: url('/fonts/perfectly-nineties-semibold.otf') format('opentype'); }
@@ -19,6 +20,8 @@
 @font-face { font-family: 'Perfectly Nineties'; font-weight: 900; font-style: italic; font-display: swap; src: url('/fonts/perfectly-nineties-blackitalic.otf') format('opentype'); }
 
 :root[data-mono='plex'] { --mono: 'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace; }
+:root[data-serif] { --serif-ls: initial; --serif-stroke: initial; --serif-fvs: initial; --proj-fvs: initial; } /* back to each heading's own spacing, no outline or pixel shape */
+:root[data-serif='newsreader'] { --serif: 'Newsreader', 'Times New Roman', serif; --serif-w: 320; --serif-k: .86; }
 :root[data-serif='instrument'] { --serif: 'Instrument Serif', 'Times New Roman', serif; --serif-w: 400; --serif-k: 1; }
 :root[data-serif='imbue'] { --serif: 'Imbue', 'Times New Roman', serif; --serif-w: 340; --serif-k: 1.16; }
 :root[data-serif='playfair'] { --serif: 'Playfair', 'Times New Roman', serif; --serif-w: 340; --serif-k: .96; }

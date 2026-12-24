@@ -8,7 +8,8 @@
  *   proof     Proof Mark: a proofreader's red pen corrects the query, then the score
  *   ribbon    the original WebGL query ribbon over a contour landscape
  *   tumbler   a sentence melts into a brass key, a safety gate holds, a quiet fix, the lock turns and light comes through
- *   tumbler-3d (default), switchyard-3d   cinematic WebGL versions of tumbler and switchyard (shared/scenes/sql3d/)
+ *   archive (default)   a ribbon of light sweeps rows of glass panes, snaps, is mended, and the matching panes form the answer
+ *   tumbler-3d, switchyard-3d   cinematic WebGL versions of tumbler and switchyard (shared/scenes/sql3d/)
  *   loop-glass, loop-machine, loop-monolith   the loop's four levels and repair detour as cinematic 3D scenes
  *   switchyard a rail yard of converging tracks: a pulse waits at a red signal, the points are thrown, it runs out clean
  *
@@ -21,10 +22,10 @@
  */
 import { stableVh } from '/shared/ui/viewport.js'
 
-export const SQL_VARIANTS = ['squiggle', 'ten', 'loop', 'barrel', 'proof', 'ribbon', 'tumbler', 'switchyard', 'tumbler-3d', 'switchyard-3d', 'loop-glass', 'loop-machine', 'loop-monolith']
+export const SQL_VARIANTS = ['squiggle', 'ten', 'loop', 'barrel', 'proof', 'ribbon', 'tumbler', 'switchyard', 'tumbler-3d', 'switchyard-3d', 'loop-glass', 'loop-machine', 'loop-monolith', 'archive']
 /** Full-bleed WebGL variants: mounted through lazyScene in page.js, not through mountSqlViz. */
-export const SQL_GL = { ribbon: 1, 'tumbler-3d': 1, 'switchyard-3d': 1, 'loop-glass': 1, 'loop-machine': 1, 'loop-monolith': 1 }
-export const DEFAULT_SQL = 'loop-monolith'
+export const SQL_GL = { ribbon: 1, 'tumbler-3d': 1, 'switchyard-3d': 1, 'loop-glass': 1, 'loop-machine': 1, 'loop-monolith': 1, archive: 1 }
+export const DEFAULT_SQL = 'archive'
 
 export function sqlVariant() {
   const asked = new URLSearchParams(location.search).get('sql')

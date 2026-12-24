@@ -186,7 +186,7 @@ export function makeGeo(THREE) {
 
 /** Level names as a mask, one row per slab: the page's mono face when it is loaded, else the system one. Spaced like an inscription. */
 export async function letterTexture(THREE) {
-  const W = 1024, row = 108, k = W / (HALF * 2), cv = document.createElement('canvas'), font = `500 ${Math.round(1.08 * k)}px "JetBrains Mono", "Cascadia Mono", Consolas, monospace`
+  const W = 1024, row = 108, k = W / (HALF * 2), cv = document.createElement('canvas'), font = `500 ${Math.round(1.08 * k)}px "Geist Mono", "Cascadia Mono", Consolas, monospace`
   await Promise.race([document.fonts?.load?.(font, 'ASK').catch(() => {}), new Promise((r) => setTimeout(r, 600))])
   cv.width = W; cv.height = row * 4
   const g = cv.getContext('2d')

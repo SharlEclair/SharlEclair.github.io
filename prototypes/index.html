@@ -8,10 +8,10 @@
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('portfolio-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t}catch(e){d.dataset.theme='dark'}try{var q=new URLSearchParams(location.search),f=q.get('font')||'',m=q.get('mono')||(/plex/.test(f)?'plex':''),s=q.get('serif')||(/nineties/.test(f)?'nineties':'');if(m==='plex'){d.dataset.mono='plex';var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap';document.head.appendChild(l)}if(s){d.dataset.serif=s;var u={imbue:'g:Imbue:opsz,wght@10..100,300..500',instrument:'g:Instrument+Serif',playfair:'g:Playfair:opsz,wght@5..1200,300..500',gambarino:'f:gambarino@400',melodrama:'f:melodrama@400'}[s];if(typeof u==='string'){var k=document.createElement('link');k.rel='stylesheet';k.href=(u[0]==='g'?'https://fonts.googleapis.com/css2?family=':'https://api.fontshare.com/v2/css?f[]=')+u.slice(2)+'&display=swap';document.head.appendChild(k)}}}catch(e){}})()</script>
+<script>(function(){var d=document.documentElement;d.classList.add('js');try{var t=localStorage.getItem('portfolio-theme');if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light';d.dataset.theme=t}catch(e){d.dataset.theme='dark'}try{var q=new URLSearchParams(location.search),f=q.get('font')||'',m=q.get('mono')||(/plex/.test(f)?'plex':''),s=q.get('serif')||(/nineties/.test(f)?'nineties':'');if(m==='plex'){d.dataset.mono='plex';var l=document.createElement('link');l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap';document.head.appendChild(l)}if(s){d.dataset.serif=s;var u={newsreader:'g:Newsreader:opsz,wght@6..72,300..500',imbue:'g:Imbue:opsz,wght@10..100,300..500',instrument:'g:Instrument+Serif',playfair:'g:Playfair:opsz,wght@5..1200,300..500',gambarino:'f:gambarino@400',melodrama:'f:melodrama@400'}[s];if(typeof u==='string'){var k=document.createElement('link');k.rel='stylesheet';k.href=(u[0]==='g'?'https://fonts.googleapis.com/css2?family=':'https://api.fontshare.com/v2/css?f[]=')+u.slice(2)+'&display=swap';document.head.appendChild(k)}}}catch(e){}})()</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,300..500&family=Inter:wght@400..700&family=JetBrains+Mono:ital,wght@0,400..700;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400..700&family=Geist+Mono:wght@400..700&family=Geist+Pixel:ELSH@0..100&display=swap">
 <link rel="stylesheet" href="/shared/ui/base.css">
 <link rel="stylesheet" href="/shared/p2/page.css">
 <link rel="stylesheet" href="/shared/ui/fonts.css">
@@ -31,7 +31,7 @@
 <button class="ibtn" type="button" data-theme-toggle aria-label="Switch theme"><svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg><svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></svg></button>
 <button class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
 </header>
-<main id="main">
+<main id="main" tabindex="-1">
 <section id="top" class="hero runway hero--console" tabindex="-1" aria-labelledby="hero-h" style="--runway:150vh">
 <div class="stage">
 <div class="hero-copy">
@@ -39,7 +39,7 @@
 <p class="tagline">I build systems for making sense of complicated things.</p>
 <p class="meta"><b>Data engineer</b> / Melbourne, Australia</p>
 </div>
-<img class="gb-poster hero-poster" src="/posters/gameboy-hero.jpg" alt="A translucent handheld console with a green screen showing two hands reaching toward each other." width="560" height="863">
+<picture class="gb-still"><source media="(min-width: 761px) and (min-aspect-ratio: 1001/1000)" data-srcset="/posters/console-hero.webp"><img class="gb-poster hero-poster" data-src="/posters/gameboy-hero.jpg" alt="A translucent handheld console with a cartridge labelled Portfolio." width="560" height="863"></picture>
 <p class="cue">Scroll</p>
 </div>
 </section>
@@ -49,8 +49,10 @@
 </section>
 <div class="sep" aria-hidden="true" data-slot="1"></div>
 <section id="projects" tabindex="-1" aria-labelledby="projects-h">
-<div class="projects-head"><h2 id="projects-h" class="serif-caps">Projects</h2><a href="/projects.html">View all projects</a></div>
-<article class="proj runway" id="f1-pitwall" data-project="f1" style="--runway:200vh" aria-labelledby="f1-pitwall-h">
+<div class="projects-head"><h2 id="projects-h" class="serif-caps">Projects</h2>
+<ol class="index" role="list"><li><a href="#f1-pitwall"><span>01</span><b>F1 Pitwall Platform</b><small>Data platform</small></a></li><li><a href="#transit-desert"><span>02</span><b>Transit Desert</b><small>Geospatial analysis</small></a></li><li><a href="#sql-agent"><span>03</span><b>Self-Healing SQL Agent</b><small>Agentic AI</small></a></li><li><a href="#fraud-investigator"><span>04</span><b>Card Fraud Investigator</b><small>Machine learning</small></a></li><li><a href="#harvest-surprise"><span>05</span><b>Harvest Surprise</b><small>Research</small></a></li></ol>
+<a class="all" href="/projects.html">View all 9 projects</a></div>
+<article class="proj runway" id="f1-pitwall" tabindex="-1" data-project="f1" style="--runway:200vh" aria-labelledby="f1-pitwall-h">
 <div class="stage">
 <div class="proj-viz" data-viz="f1"></div>
 <div class="proj-scrim"></div>
@@ -62,7 +64,7 @@
 </div>
 </div>
 </article>
-<article class="proj runway" id="transit-desert" data-project="transit" style="--runway:200vh" aria-labelledby="transit-desert-h">
+<article class="proj runway" id="transit-desert" tabindex="-1" data-project="transit" style="--runway:200vh" aria-labelledby="transit-desert-h">
 <div class="stage">
 <div class="proj-viz" data-viz="transit"></div>
 <div class="proj-scrim"></div>
@@ -70,13 +72,13 @@
 <p class="kicker">02 / Geospatial analysis / 2026</p>
 <h3 id="transit-desert-h">Transit Desert</h3>
 <p>Some parts of a city are hard to get out of without a car. I split Mumbai into small squares, measured how long it takes to reach places from each one, then added the planned metro stations to see where trips get faster.</p>
-<ul class="facts" role="list"><li><b>10,000+</b><span>Grid squares</span></li><li><b>177</b><span>Planned stations modelled</span></li><li><b>20.2%</b><span>Squares with faster travel</span></li></ul><ul class="stack" role="list"><li>H3</li><li>GTFS</li><li>OpenStreetMap</li><li>Conveyal R5</li><li>DuckDB</li><li>Python</li></ul><p class="stack" style="margin-top:1rem;font:500 .66rem/1.5 var(--mono);color:var(--on-stage-muted)">Illustration: an A* search replayed over Melbourne, RMIT to the Albert Park circuit.</p><a class="repo" href="https://github.com/SharlEclair/transit-desert-platform" target="_blank" rel="noopener">Source on GitHub ↗</a>
+<ul class="facts" role="list"><li><b>10,000+</b><span>Grid squares</span></li><li><b>177</b><span>Planned stations modelled</span></li><li><b>20.2%</b><span>Squares with faster travel</span></li></ul><ul class="stack" role="list"><li>H3</li><li>GTFS</li><li>OpenStreetMap</li><li>Conveyal R5</li><li>DuckDB</li><li>Python</li></ul><p class="caption">Illustration: an A* search replayed over Melbourne, RMIT to the Albert Park circuit.</p><a class="repo" href="https://github.com/SharlEclair/transit-desert-platform" target="_blank" rel="noopener">Source on GitHub ↗</a>
 </div>
 </div>
 </article>
-<article class="proj runway" id="sql-agent" data-project="sql" style="--runway:200vh" aria-labelledby="sql-agent-h">
+<article class="proj runway" id="sql-agent" tabindex="-1" data-project="sql" style="--runway:200vh" aria-labelledby="sql-agent-h">
 <div class="stage">
-<div class="proj-viz" data-viz="sql"></div>
+<div class="proj-viz" data-viz="sql"><span class="viz-tag" aria-hidden="true">SQL generator</span><span class="viz-tag" aria-hidden="true">Sandbox: error</span><span class="viz-tag" aria-hidden="true">SQL generator: retry</span><span class="viz-tag" aria-hidden="true">Validator</span></div>
 <div class="proj-scrim"></div>
 <div class="proj-copy">
 <p class="kicker">03 / Agentic AI / 2026</p>
@@ -86,9 +88,9 @@
 </div>
 </div>
 </article>
-<article class="proj runway" id="fraud-investigator" data-project="fraud" style="--runway:200vh" aria-labelledby="fraud-investigator-h">
+<article class="proj runway" id="fraud-investigator" tabindex="-1" data-project="fraud" style="--runway:200vh" aria-labelledby="fraud-investigator-h">
 <div class="stage">
-<div class="proj-viz" data-viz="fraud"></div>
+<div class="proj-viz" data-viz="fraud"><span class="viz-tag" aria-hidden="true">Stage 1: LightGBM router</span><span class="viz-tag" aria-hidden="true">Stage 2: Qwen3.5-4B investigator</span></div>
 <div class="proj-scrim"></div>
 <div class="proj-copy">
 <p class="kicker">04 / Machine learning / 2026</p>
@@ -98,7 +100,7 @@
 </div>
 </div>
 </article>
-<article class="proj runway" id="harvest-surprise" data-project="harvest" style="--runway:200vh" aria-labelledby="harvest-surprise-h">
+<article class="proj runway" id="harvest-surprise" tabindex="-1" data-project="harvest" style="--runway:200vh" aria-labelledby="harvest-surprise-h">
 <div class="stage">
 <div class="proj-viz" data-viz="harvest"></div>
 <div class="proj-scrim"></div>
@@ -115,21 +117,19 @@
 <section id="experience" class="xp" tabindex="-1" aria-labelledby="xp-h">
 <div class="group"><h2 id="xp-h" class="serif-caps">Work</h2><article class="job"><h3>Data Engineer</h3><time>Jul 2026 to present</time><p class="org">Spectrum Tuition · RMIT industry capstone</p><ul><li>Made a coursebook build 11 times faster, from 389.9 seconds to 34.2, by running the AI steps in parallel and testing that the output matched the original.</li><li>Audited the platform’s automatic quality checks on real tutor books and shipped 21 fixes. False alarms fell by 68%, and on a book the checks had never seen they fell from 345 to 3.</li><li>Helped put the platform’s production website online, setting up the domain, hosting and database.</li></ul></article><article class="job"><h3>Data Analytics Engineer</h3><time>Dec 2023 to Apr 2024</time><p class="org">Embin Technologies</p><ul><li>Cut manual reporting time by 40% by designing dashboards that operational managers could drill into, and walking them through how to use them.</li><li>Reduced device-level data errors by 25% by finding that sensor readings were drifting out of calibration.</li><li>Built automated pipelines that cleaned IoT sensor data and showed occupancy and peak-demand patterns across 40+ facilities.</li></ul></article></div>
 <div class="group"><h2 class="serif-caps">Education</h2><article class="job"><h3>Master of Data Science</h3><time>Mar 2025 to Dec 2026</time><p class="org">RMIT University</p><ul><li>Future Leaders Scholarship recipient (20% tuition reduction).</li><li>Applied coursework in data visualisation, databases, analytics and data wrangling, with the capstone above as the industry project.</li></ul></article></div>
-<dl class="skills"><dt>Languages</dt><dd>Python, SQL, R, JavaScript</dd><dt>Data engineering</dt><dd>AWS (S3, Lambda, EventBridge), Snowflake, dbt, DuckDB, Polars, FastAPI, Docker</dd><dt>Analysis and ML</dt><dd>Pandas, scikit-learn, LightGBM, PyMC, time series</dd><dt>BI</dt><dd>Power BI (DAX), Tableau, Streamlit</dd></dl>
+<div class="group"><h2 class="serif-caps">Skills</h2><dl class="skills"><div><dt>Languages</dt><dd>Python, SQL, R, JavaScript</dd></div><div><dt>Data engineering</dt><dd>AWS (S3, Lambda, EventBridge), Snowflake, dbt, DuckDB, Polars, FastAPI, Docker</dd></div><div><dt>Analysis and ML</dt><dd>Pandas, scikit-learn, LightGBM, PyMC, time series</dd></div><div><dt>BI</dt><dd>Power BI (DAX), Tableau, Streamlit</dd></div></dl></div>
 </section>
 <section id="contact" class="contact" tabindex="-1" aria-labelledby="contact-h">
 <div class="contact-copy">
-<p class="eyebrow">Contact</p>
 <h2 id="contact-h" class="serif-caps">Say hello</h2>
-<p class="lead">Or open them from the console.</p>
 <ul class="links" role="list">
 <li><a href="mailto:ashwinrajesh@yahoo.com">ashwinrajesh@yahoo.com<small>Email</small></a></li>
-<li><a href="https://www.linkedin.com/in/ashwinrpillai" target="_blank" rel="noopener">LinkedIn<small>Profile</small></a></li>
+<li><a href="https://www.linkedin.com/in/ashwinrpillai" target="_blank" rel="noopener">LinkedIn<small>ashwinrpillai</small></a></li>
 <li><a href="https://github.com/SharlEclair" target="_blank" rel="noopener">GitHub<small>SharlEclair</small></a></li>
 </ul>
-<p class="hint"><kbd>↑</kbd> <kbd>↓</kbd> or <kbd>W</kbd> <kbd>S</kbd> choose · <kbd>Enter</kbd> A · <kbd>Q</kbd> START plays a hidden game</p>
+<p class="hint">Or use the console: <kbd>↑</kbd> <kbd>↓</kbd> to choose, <kbd>Enter</kbd> to open. <kbd>Q</kbd> starts a hidden game.</p>
 </div>
-<img class="gb-poster contact-poster" src="/posters/gameboy-contact.jpg" alt="A translucent handheld console showing the contact menu: email, LinkedIn and GitHub." width="560" height="1053">
+<picture class="gb-still"><source media="(min-width: 761px) and (min-aspect-ratio: 1001/1000)" data-srcset="/posters/console-contact.webp"><img class="gb-poster contact-poster" data-src="/posters/gameboy-contact.jpg" alt="A translucent handheld console showing the contact menu: email, LinkedIn and GitHub." width="560" height="1053"></picture>
 </section>
 </main>
 <footer class="foot"><span>Ashwin Pillai · Melbourne, Australia</span><span>Built with three.js</span></footer>

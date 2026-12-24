@@ -368,7 +368,7 @@ export async function drawAtlas(THREE, renderer) {
   g.fillStyle = '#f0f'
   g.textBaseline = 'middle'
   g.textAlign = 'center'
-  const font = '500 50px "JetBrains Mono", "JetBrains Mono Variable", ui-monospace, Consolas, monospace'
+  const font = '500 50px "Geist Mono", ui-monospace, Consolas, monospace'
   try { await Promise.race([document.fonts?.load(font), new Promise((r) => setTimeout(r, 400))]) } catch { /* the fallback face is fine */ }
   g.font = font
   if ('letterSpacing' in g) g.letterSpacing = '9px'

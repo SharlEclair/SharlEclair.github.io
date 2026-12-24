@@ -110,7 +110,7 @@ export function makeFracture(THREE, B, hub) {
 
 /** Four rows, one level name each, top row first. */
 export async function makeNames(THREE, names) {
-  const mono = (getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || "'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace")
+  const mono = (getComputedStyle(document.documentElement).getPropertyValue('--mono').trim() || "'Geist Mono', ui-monospace, Menlo, Consolas, monospace")
   const font = `500 76px ${mono}`
   await Promise.race([document.fonts.load(font).catch(() => {}), new Promise((r) => setTimeout(r, 1200))])
   const t = board(THREE, 1024, 512, (g) => {

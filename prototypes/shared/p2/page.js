@@ -12,6 +12,7 @@ import { initSeps } from '/shared/p2/seps/index.js'
 import { mountSqlViz, sqlVariant, SQL_GL } from '/shared/p2/sqlviz/index.js'
 import { initNameMorph } from '/shared/p2/name-morph.js'
 import { stableVh } from '/shared/ui/viewport.js'
+import { initSmoothScroll } from '/shared/ui/smooth.js'
 import { initDisclosure, initScrollSpy } from '/shared/ui/nav.js'
 import { lazyF1, lazyTransit, canRunWebGL, pixelRatioCap } from '/shared/lazy.js'
 import { lazyScene } from '/shared/gl/lazy-scene.js'
@@ -34,17 +35,18 @@ function runwayProgress(el) {
 const docY = (el) => el.getBoundingClientRect().top + scrollY
 
 /** Poster for the current theme: /posters/x.jpg becomes /posters/x-light.jpg in the light theme. */
-const themed = (src, theme = currentTheme()) => (theme === 'light' ? src.replace(/\.jpg$/, '-light.jpg') : src)
+const themed = (src, theme = currentTheme()) => (theme === 'light' ? src.replace(/\.(jpg|webp)$/, '-light.$1') : src)
 const handles = []
 /** Keep a mounted scene handle so the theme toggle can retint it live. */
 function track(promise) {
   promise?.then?.((h) => { if (h) { handles.push(h); window.__HANDLES = handles; (h.setTheme ?? h.scene?.setTheme)?.(currentTheme()) } })
 }
-/** The static console posters (no-WebGL / reduced motion) come in a light version too. */
+/** The static console posters come in a light version too. Only fetched when they are shown (no WebGL / reduced motion). */
 function swapConsolePosters(theme) {
-  for (const img of $$('img.gb-poster')) {
-    img.dataset.base ||= img.getAttribute('src')
-    img.src = themed(img.dataset.base, theme)
+  if (!document.documentElement.classList.contains('no-gl')) return
+  for (const el of $$('.gb-still > *')) {
+    const attr = el.tagName === 'SOURCE' ? 'srcset' : 'src'
+    el.setAttribute(attr, themed(el.dataset[attr], theme))
   }
 }
 function onTheme(theme) {
@@ -60,10 +62,10 @@ export function initPage({ profile }) {
     const title = document.title
     document.addEventListener('visibilitychange', () => { document.title = document.hidden ? 'Query still running...' : title })
   }
+  initSmoothScroll()
   initSettle()
   initEggs()
   initNameMorph({ h1: $('.hero--console .hero-copy h1'), brand: $('.top .brand'), reduced: reducedMotion })
-  swapConsolePosters(currentTheme())
   document.addEventListener('themechange', (e) => onTheme(e.detail))
   initThemeToggle($('[data-theme-toggle]'))
   const menuBtn = $('.menu-btn')
@@ -75,24 +77,40 @@ export function initPage({ profile }) {
   const mark = () => {
     const over = stages.some((el) => { const r = el.getBoundingClientRect(); return r.top <= 28 && r.bottom >= 28 })
     document.body.classList.toggle('over-stage', over)
+    document.body.classList.toggle('scrolled', scrollY > 40)
   }
   addEventListener('scroll', mark, { passive: true })
   mark()
 
   const live = canRunWebGL()
   if (!live) document.documentElement.classList.add('no-gl')
+  swapConsolePosters(currentTheme())
 
   mountProjects()
   mountFraud()
+  mountHarvest(profile)
   mountHero(profile, live)
   if (live) initHandheld(profile)
 }
 
 // ---------------------------------------------------------------------------------------------- projects & hero
-// Every file here is its own chunk, fetched only when its variant is on: ?sql=<name>, ?fraud=current|counterfeit|ridges
-const SQL_3D = import.meta.glob('/shared/scenes/sql3d/{tumbler3d,switchyard3d,loop-glass,loop-machine,loop-monolith}.js')
-const FRAUD = import.meta.glob('/shared/scenes/fraud/{current,counterfeit,ridges}.js')
-const FRAUD_DEFAULT = 'current'
+// Every file here is its own chunk, fetched only when its variant is on: ?sql=<name>, ?fraud=two-checks|current|counterfeit|ridges
+const SQL_3D = import.meta.glob('/shared/scenes/sql3d/{tumbler3d,switchyard3d,loop-glass,loop-machine,loop-monolith,archive}.js')
+const FRAUD = import.meta.glob('/shared/scenes/fraud/{two-checks,current,counterfeit,ridges}.js')
+const FRAUD_DEFAULT = 'two-checks'
+/** Lets a scene place the project's stage names (.viz-tag): (index, x, y, show) in CSS pixels on the stage. */
+function placeTags(el) {
+  const tags = $$('.viz-tag', el)
+  return (i, x, y, show) => {
+    const tag = tags[i]
+    if (!tag) return
+    tag.style.opacity = show
+    if (!show) return
+    const w = tag.offsetWidth
+    tag.style.transform = `translate(${clamp(x - w / 2, 12, Math.max(12, el.clientWidth - w - 12))}px, ${y - 26}px)`
+  }
+}
+
 function mountProjects() {
   const f1 = $('[data-viz="f1"]')
   if (f1) {
@@ -114,8 +132,8 @@ function mountProjects() {
     const sqlPoster = sqlVariant() === 'ribbon' ? '/posters/sql.jpg' : `/posters/sql-${sqlVariant()}.jpg`
     sql.dataset.poster = sqlPoster
     track(lazyScene(sql, loadSql, {
-      runway: sql.closest('.runway'), poster: themed(sqlPoster), posterAlt: 'An abstract 3D scene: something catches, corrects itself and runs clean.',
-      scene: { theme: currentTheme() },
+      runway: sql.closest('.runway'), poster: themed(sqlPoster), posterAlt: v === 'archive' ? 'An abstract 3D scene: a ribbon of light sweeps rows of glass panes, snaps, is mended in gold, and the matching panes rise into one block.' : 'An abstract 3D scene: something catches, corrects itself and runs clean.',
+      scene: { theme: currentTheme(), onLabel: placeTags(sql) },
       harness: { progress: () => runwayProgress(sql.closest('.runway')) },
     }))
   }
@@ -130,9 +148,29 @@ function mountFraud() {
   if (!load) return
   el.dataset.poster = `/posters/fraud-${name}.jpg`
   track(lazyScene(el, load, {
-    runway: el.closest('.runway'), poster: themed(el.dataset.poster), posterAlt: 'An abstract 3D scene: most of a flow passes freely, and a few pieces are pulled aside and examined.',
-    scene: { theme: currentTheme() },
+    runway: el.closest('.runway'), poster: themed(el.dataset.poster), posterAlt: 'An abstract 3D scene: a stream of cards passes a ring of light. Red cards are thrown out, and a few unsure ones are examined one by one.',
+    scene: { theme: currentTheme(), onLabel: placeTags(el) },
     harness: { progress: () => runwayProgress(el.closest('.runway')) },
+  }))
+}
+
+// The Harvest full-bleed scene (cartridge profile fades it in behind the dive, hero profile just scrubs it)
+function mountHarvest(profile) {
+  const el = $('[data-viz="harvest"]')
+  if (!el) return
+  const run = el.closest('.runway')
+  const start = profile === 'cartridge' ? 0.3 : 0
+  const asked = new URLSearchParams(location.search).get('harvest') ?? 'orbit-3d'
+  // A still is only shown for the scene it was taken from, so an older look never flashes up first.
+  const poster = { 'orbit-3d': '/posters/harvest-orbit-3d.jpg', classic: '/posters/harvest.jpg' }[asked]
+  if (poster) el.dataset.poster = poster
+  // The orbit tiers import their own module; scene.js would pull in the classic scene's code as well.
+  const load = /^orbit-(25|mid|3d)$/.test(asked)
+    ? () => import('/shared/scenes/harvest/orbit.js').then((m) => ({ createScene: (o) => m.createOrbitScene({ ...o, tier: asked.slice(6) }) }))
+    : () => import('/shared/scenes/harvest/scene.js')
+  track(lazyScene(el, load, {
+    runway: run, poster: poster && themed(poster), posterAlt: 'A satellite in orbit above Earth, scanning the west coast of North America with a soft beam of light.',
+    scene: { look: 'full', theme: currentTheme() }, harness: { progress: () => clamp((runwayProgress(run) - start) / (1 - start)) },
   }))
 }
 
@@ -156,34 +194,25 @@ async function initHandheld(profile) {
   const hero = $('#top')
   const harvest = $('[data-viz="harvest"]')?.closest('.runway')
   const contact = $('#contact')
-  const narrow = () => innerWidth < 760
+  const narrow = () => innerWidth <= 760 || innerHeight >= innerWidth // same rule as the stacked layout in page.css
+  const VIEW = 2 * 12 * Math.tan(Math.PI / 12) // world height of the console camera's view (shared/gb/scene.js: fov 30, 12 away)
+  /** Size and height that fit the console between two viewport y's (px), for the stacked layout. */
+  function fitBand(top, bottom, max) {
+    const { extent: E } = GB_LAYOUT
+    const vh = stableVh()
+    const tall = E.top - E.bottom
+    const unit = Math.min((VIEW * 0.8) / tall, (VIEW * (innerWidth / vh) * 0.8) / (E.w + 0.1))
+    const s = Math.max(0.2, Math.min(max, ((bottom - top) / vh) * VIEW / (unit * tall)))
+    return { s, y: VIEW * (0.5 - (top + bottom) / 2 / vh) - (s * unit * (E.top + E.bottom)) / 2 }
+  }
   // ?exit=settle|arc|shrink|turn|face: variants of the default way the console leaves the hero (shared/p2/exit-variants.js)
   const exitParam = new URLSearchParams(location.search).get('exit')
   const exitName = profile === 'hero' && EXIT_NAMES.includes(exitParam) ? exitParam : null
   // ?sep=swap: the Cartridge Swap separator drives extra pose keys, the cartridge label, the LCD card and the canvas fade
   const swap = document.documentElement.dataset.sep === 'swap' ? await import('/shared/p2/seps/swap.js') : null
 
-  // The Harvest full-bleed scene (cartridge profile fades it in behind the dive, hero profile just scrubs it)
-  const harvestEl = $('[data-viz="harvest"]')
-  if (harvestEl) {
-    const run = harvestEl.closest('.runway')
-    const start = profile === 'cartridge' ? 0.3 : 0
-    const asked = new URLSearchParams(location.search).get('harvest') ?? 'orbit-3d'
-    // A still is only shown for the scene it was taken from, so an older look never flashes up first.
-    const poster = { 'orbit-3d': '/posters/harvest-orbit-3d.jpg', classic: '/posters/harvest.jpg' }[asked]
-    if (poster) harvestEl.dataset.poster = poster
-    // The orbit tiers import their own module; scene.js would pull in the classic scene's code as well.
-    const load = /^orbit-(25|mid|3d)$/.test(asked)
-      ? () => import('/shared/scenes/harvest/orbit.js').then((m) => ({ createScene: (o) => m.createOrbitScene({ ...o, tier: asked.slice(6) }) }))
-      : () => import('/shared/scenes/harvest/scene.js')
-    track(lazyScene(harvestEl, load, {
-      runway: run, poster: poster && themed(poster), posterAlt: 'A satellite in orbit above Earth, scanning the west coast of North America with a soft beam of light.',
-      scene: { look: 'full', theme: currentTheme() }, harness: { progress: () => clamp((runwayProgress(run) - start) / (1 - start)) },
-    }))
-  }
-
-  const [{ createHarness }, { createScene, samplePose }, { createScreenTarget }] = await Promise.all([
-    import('/shared/gl/harness.js'), import('/shared/gb/scene.js'), import('/shared/dither/pass.js'),
+  const [{ createHarness }, { createScene, samplePose }, { createScreenTarget }, { L: GB_LAYOUT }] = await Promise.all([
+    import('/shared/gl/harness.js'), import('/shared/gb/scene.js'), import('/shared/dither/pass.js'), import('/shared/gb/layout.js'),
   ])
   void samplePose
   const maxScroll = () => Math.max(1, document.documentElement.scrollHeight - stableVh())
@@ -217,13 +246,13 @@ async function initHandheld(profile) {
     const hide = { xf: 1.9, y: -0.2, z: -1, rx: 0, ry: 0.5, rz: -0.3, s: 0.7, cart: 1, fill: 0 }
     const cTop = docY(contact)
     const rest = narrow()
-      ? { xf: 0, y: -1.0, z: 0, rx: -0.04, ry: -0.08, rz: 0, s: 0.74, cart: 1, fill: 0 }
+      ? { xf: 0, z: 0, rx: -0.04, ry: -0.08, rz: 0, cart: 1, fill: 0, ...fitBand(docY($('.links', contact)) + $('.links', contact).offsetHeight - H + 18, docY($('.foot')) - H + 4, 0.8) }
       : { xf: 0.34, y: -0.4, z: 0, rx: -0.05, ry: -0.2, rz: 0, s: 0.92, cart: 1, fill: 0 }
     const track = []
     if (profile === 'hero') {
       const hTop = docY(hero)
       const hEnd = hTop + hero.offsetHeight - vh
-      const front = narrow() ? { xf: 0, y: -1.1, s: 0.62 } : { xf: 0.4, y: -0.45, s: 1 }
+      const front = narrow() ? { xf: 0, ...fitBand($('.hero-copy', hero).offsetTop + $('.hero-copy', hero).offsetHeight + 30, vh - 64, 0.8) } : { xf: 0.4, y: -0.45, s: 1 }
       track.push(
         k(hTop, { ...front, z: 0, rx: -0.05, ry: -0.32, rz: 0.05, cart: 1, fill: 0 }),
         k(hTop + (hEnd - hTop) * 0.55, { ...front, z: 0.3, rx: -0.12, ry: -0.5, rz: 0.12, cart: 1, fill: 0 }),
@@ -249,7 +278,11 @@ async function initHandheld(profile) {
       )
     }
     if (swap) track.push(...swap.swapKeys({ k, hide, vh, narrow: narrow() }))
-    track.push(
+    if (narrow()) {
+      // rises with the page, under the links, so it never slides across them
+      track.push(k(H - vh * 1.4, hide), k(H - vh * 1.2, { ...rest, xf: hide.xf, y: rest.y - VIEW * 1.2, cart: 0.45 }))
+      for (const [f, cart] of [[1.05, 0.45], [0.8, 0.5], [0.6, 0.55], [0.4, 0.65], [0.2, 0.85], [0, 1], [0, 1]]) track.push(k(H - vh * f, { ...rest, y: rest.y - VIEW * f, cart }))
+    } else track.push(
       k(cTop - vh * 1.05, { ...hide, cart: 0 }),
       k(cTop - vh * 0.7, { ...rest, xf: rest.xf + 1.2, ry: 0.5, rz: -0.25, cart: 0, s: rest.s * 0.85 }),
       k(cTop - vh * 0.2, { ...rest, cart: 0.35 }),

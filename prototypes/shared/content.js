@@ -72,6 +72,7 @@ export const projects = [
     year: '2026',
     kind: 'Agentic AI',
     animation: null,
+    stages: ['SQL generator', 'Sandbox: error', 'SQL generator: retry', 'Validator'], // the README's names for the steps
     summary:
       'You ask in plain English, an AI writes the database query, and safety checks review it before it runs. If it fails, the tool diagnoses the error and fixes it itself.',
     facts: [
@@ -89,6 +90,7 @@ export const projects = [
     year: '2026',
     kind: 'Machine learning',
     animation: null,
+    stages: ['Stage 1: LightGBM router', 'Stage 2: Qwen3.5-4B investigator'], // the README's names for the two checks
     summary:
       'Most card payments are easy to call, so a fast model approves or blocks those straight away. The uncertain few go to a language model that reads the case before deciding. It improved most when I gave it more to read: the first model’s reasons and the card’s recent history.',
     facts: [
